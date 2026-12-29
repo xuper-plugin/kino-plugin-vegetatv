@@ -1,5 +1,5 @@
 // scripts/feed-set.mjs: the set the Home job publishes on `data` and what it keeps on `main` for installed versions.
-// Kept identical in kino-plugin-supertv and kino-plugin-ultrahd.
+// Kept identical in kino-plugin-supertv and kino-plugin-vegetatv.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, existsSync } from "node:fs";
@@ -28,7 +28,7 @@ function tree(files) {
   return dir;
 }
 
-// A Home feed shaped like SuperTV's (tabs of rails) with Ultra HD's fields too, longer than any cap.
+// A Home feed shaped like SuperTV's (tabs of rails) with Vegeta TV's fields too, longer than any cap.
 function feedObj(serverKey, at = NOW) {
   const rail = (t, r) => ({
     id: `lcat-${t}${r}`, catId: String(100 * t.length + r), title: `Categoría ${t} ${r} — ñandú`, ref: `lcat:${r}`,

@@ -15,7 +15,7 @@ test.beforeEach(() => { Date.now = () => T; });
 test.afterEach(() => { Date.now = realNow; });
 
 const SK = "k1abc";
-const REPO = "/xuper-plugin/kino-plugin-ultrahd/";
+const REPO = "/xuper-plugin/kino-plugin-vegetatv/";
 const { seal, sealV2, withCrypto } = sealer();
 const homeOf = (key, extra = {}) => ({ v: 1, serverKey: key, at: T - 2 * H, lang: "es", langs: ["es"], slides: [], rows: [{ id: "r1", title: "Acción", items: [{ id: "m1", ref: "vod:1", title: "Uno" }] }], ...extra });
 const liveOf = (key, extra = {}) => ({ v: 1, serverKey: key, at: T - 2 * H, rails: [{ id: "lcat-1", title: "Deportes", items: [{ id: "live-1", ref: "live:1", title: "Uno" }] }], ...extra });

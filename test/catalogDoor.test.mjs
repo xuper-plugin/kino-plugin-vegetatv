@@ -1,4 +1,4 @@
-// The catalog door (Kino's plugin protocol): Da-Video's search reaches Ultra Hd through proto_catalog_search, answered from the
+// The catalog door (Kino's plugin protocol): Da-Video's search reaches Vegeta TV through proto_catalog_search, answered from the
 // title index only (kino.catalog), never from a live walk over the servers' categories.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -70,5 +70,5 @@ test("empty words and an index that is not ready answer nothing, without the liv
   assert.deepEqual(await door({ q: "spider" }), []);
   assert.deepEqual(searches, []);
   // Only the index's own download may have been tried (one short step), never a server of the service.
-  assert.ok(requests.every((r) => r.url.startsWith("https://raw.githubusercontent.com/xuper-plugin/kino-plugin-ultrahd-data/")), requests.map((r) => r.url).join("\n"));
+  assert.ok(requests.every((r) => r.url.startsWith("https://raw.githubusercontent.com/xuper-plugin/kino-plugin-vegetatv-data/")), requests.map((r) => r.url).join("\n"));
 });

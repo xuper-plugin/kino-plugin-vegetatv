@@ -35,7 +35,7 @@ function world({ prefix, feed = true, delta = 0, healthAge = H, recent = [] }) {
     const e = { host: u.hostname, path: u.pathname, action: param(url, "action"), t: net.now() - T0 };
     log.push(e);
     if (u.hostname === "raw.githubusercontent.com") {
-      if (u.pathname.includes("kino-plugin-ultrahd-data")) {
+      if (u.pathname.includes("kino-plugin-vegetatv-data")) {
         if (u.pathname.endsWith("/index.json")) return track(e, net.request(200).then(() => res(200, manifest)));
         if (u.pathname.includes("delta-")) return track(e, net.request(300).then(() => res(200, deltaFile)));
         return track(e, net.request(150).then(() => res(404, "")));
@@ -119,7 +119,7 @@ test("the timer is 1 s while loading; the feed and the cheap units after it shar
 test("a big index delta: steps under a second each, so no wait is stretched past 2 s and a tapped channel waits less than a second", async () => {
   const w = world({ prefix: "t2", delta: 3000 });
   const { ticks } = await runTimer(w);
-  const indexTicks = ticks.filter((t) => t.requests.some((r) => r.path.includes("kino-plugin-ultrahd-data")) || t.requests.length === 0);
+  const indexTicks = ticks.filter((t) => t.requests.some((r) => r.path.includes("kino-plugin-vegetatv-data")) || t.requests.length === 0);
   assert.ok(ticks.length >= 3, "the delta took several steps");
   for (const t of ticks) assert.ok(t.held <= 1000, `a tick held ${t.held} ms (the 2.5 s step held 2.3 s)`);
   for (const t of ticks.slice(1)) assert.ok(t.wait <= 2 * (1000 + RENDER_MS), `a wait of ${t.wait} ms`);

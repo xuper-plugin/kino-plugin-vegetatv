@@ -1,4 +1,4 @@
-// Fills everything Ultra HD keeps in kino.storage and checks the person's choices are never evicted (before 0.8.6, about 13
+// Fills everything Vegeta TV keeps in kino.storage and checks the person's choices are never evicted (before 0.8.6, about 13
 // plays of avail:v1 pushed srvChosen:v1, browseTab, browseLang and health:v1 out of the shared 2 KB "misc" class), the
 // avail learning keeps working by trimming itself, the new panel and account entries keep their own budget, and the total
 // stays under the plugin's 262144-byte cap without ever throwing.

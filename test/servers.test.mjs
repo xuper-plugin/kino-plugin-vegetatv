@@ -1,5 +1,5 @@
 // The server list end to end through catalog.js with a fake kino: the person's choice survives the 6-hour refresh and the
-// health check's jump, dead accounts cost no request, Ultra HD probes VOD categories only, panels are grouped from the
+// health check's jump, dead accounts cost no request, Vegeta TV probes VOD categories only, panels are grouped from the
 // health check's own answers, a live failover never touches the stored server state, and index results resolve on an account
 // of the index's panel when the index's own server is dead, without ever writing srvs.
 import test from "node:test";

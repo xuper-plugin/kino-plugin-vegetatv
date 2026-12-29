@@ -147,16 +147,7 @@ test("a run with the same answers as the last one leaves both files as they were
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("the workflow runs by hand only, rebases before pushing, publishes the state file, and never touches the version", () => {
-  const yml = readFileSync(join(root, ".github", "workflows", "hosts.yml"), "utf8");
-  assert.doesNotMatch(yml, /^\s*schedule:/m, "no schedule until the release that carries the job is out (README)");
-  assert.match(yml, /^\s*workflow_dispatch:/m);
-  assert.match(yml, /git pull --rebase origin main/);
-  assert.match(yml, /git add kino-plugin\.json hosts-state\.json/);
-  assert.match(yml, /git status --porcelain -- kino-plugin\.json hosts-state\.json/);
-  assert.match(yml, /--probes-in/);
-  assert.doesNotMatch(yml, /package\.json|seal\.mjs|--sign|AUTHOR_KEY/);
-});
+// El refresco de hosts corre en el servidor famili (cron SSH), no en GitHub Actions: no hay workflow que verificar aquí.
 
 // ---- release.mjs ----
 

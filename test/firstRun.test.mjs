@@ -54,7 +54,7 @@ function world(accounts, { storage = {}, feeds = true, bootHangs = false, meta =
       if (bootHangs) return track(e, net.request((init && init.timeoutMs) || 15000).then(() => kinoError("timeout", "the request took too long")));
       return track(e, net.request(BOOT).then(() => res(200, { ok: true, servers_text: text })));
     }
-    if (u.hostname === "raw.githubusercontent.com" && meta && u.pathname === "/xuper-plugin/kino-plugin-ultrahd/data/data-meta.json") {
+    if (u.hostname === "raw.githubusercontent.com" && meta && u.pathname === "/xuper-plugin/kino-plugin-vegetatv/data/data-meta.json") {
       const e = { n: "meta", t, timeoutMs: init && init.timeoutMs };
       log.push(e);
       if (meta === "hang") return track(e, net.request((init && init.timeoutMs) || 15000).then(() => kinoError("timeout", "the request took too long")));
@@ -64,7 +64,7 @@ function world(accounts, { storage = {}, feeds = true, bootHangs = false, meta =
       return track(e, net.request(meta.ms || 200).then(() => res(200, { v: 1, at: net.now() - H, maxAgeMs: 72 * H, files })));
     }
     if (u.hostname === "raw.githubusercontent.com") {
-      const m = /\/kino-plugin-ultrahd\/data\/home\/([^/.]+)\.v2\.enc\.json$/.exec(u.pathname);
+      const m = /\/kino-plugin-vegetatv\/data\/home\/([^/.]+)\.v2\.enc\.json$/.exec(u.pathname);
       const e = { n: "github", feed: m ? m[1] : null, t, timeoutMs: init && init.timeoutMs };
       log.push(e);
       if (m && hasFeedFile(m[1])) return track(e, net.request(250).then(() => res(200, sealV2(feedOf(m[1], net.now())))));
@@ -489,7 +489,7 @@ test("a list without a Spanish account: the picker's order races", async () => {
 });
 
 // ---- accounts with a Home feed race first (the producers' data-meta.json) ---------------------------------------------
-// The Redmi's fresh install of 2026-11-18: the race picked line.krishkaz.com, which has no Ultra HD Home feed, so the Home
+// The Redmi's fresh install of 2026-11-18: the race picked line.krishkaz.com, which has no Vegeta TV Home feed, so the Home
 // was built from the panel (first content at 11.6-13.9 s instead of the feed's few seconds).
 
 const feedWorld = (opts) => world([
