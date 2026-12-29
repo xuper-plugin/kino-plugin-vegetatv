@@ -20,18 +20,19 @@ var CLASSES = {
   tmdb: { match: (k) => k.startsWith("tmdb:"), budget: 24 * 1024 },
   // Snapshots de las pestañas (Inicio/Películas/Series/En vivo, una entrada por servidor+pestaña+idioma): pintan al instante al reabrir.
   homeSnap: { match: (k) => k.startsWith("homeSnap:"), budget: 40 * 1024 },
+  football: { match: (k) => k === "football:v1", budget: 16 * 1024 },
   misc: { match: () => true, budget: 2 * 1024 }
 };
-var ORDER = ["servers", "prefs", "health", "panels", "acct", "live", "avail", "cats", "hero", "hist", "recent", "idx", "tmdb", "homeSnap", "misc"];
+var ORDER = ["servers", "prefs", "health", "panels", "acct", "live", "avail", "cats", "hero", "hist", "recent", "idx", "tmdb", "homeSnap", "football", "misc"];
 var IDX = "_idx";
 var TOUCH_MS = 60 * 60 * 1e3;
 var IDX_REFRESH_MS = 10 * 60 * 1e3;
 var classOf = (key) => ORDER.find((c) => CLASSES[c].match(key));
 function utf8Len(s) {
   let n = 0;
-  const str = String(s);
-  for (let i = 0; i < str.length; i++) {
-    const c = str.charCodeAt(i);
+  const str2 = String(s);
+  for (let i = 0; i < str2.length; i++) {
+    const c = str2.charCodeAt(i);
     if (c < 128) n += 1;
     else if (c < 2048) n += 2;
     else if (c >= 55296 && c <= 56319) {
@@ -42,10 +43,10 @@ function utf8Len(s) {
   return n;
 }
 function jsonSize(s) {
-  const str = String(s);
-  let n = utf8Len(str) + 2;
-  for (let i = 0; i < str.length; i++) {
-    const c = str.charCodeAt(i);
+  const str2 = String(s);
+  let n = utf8Len(str2) + 2;
+  for (let i = 0; i < str2.length; i++) {
+    const c = str2.charCodeAt(i);
     if (c === 34 || c === 92 || c === 47 || c === 9 || c === 10 || c === 13 || c === 8 || c === 12) n += 1;
     else if (c < 32) n += 5;
   }
@@ -1788,6 +1789,7 @@ var TEXTS = Object.freeze({
   featured: ["Destacados", "Featured"],
   menu: ["Men\xFA", "Menu"],
   live: ["En vivo", "Live"],
+  sports: ["\u26BD Partidos de hoy", "\u26BD Today's matches"],
   liveCountry: ["Canales de tu pa\xEDs", "Channels from your country"],
   liveSearchHint: ["Buscar un canal", "Search a channel"],
   liveCategory: ["Categor\xEDa", "Category"],
@@ -1846,7 +1848,7 @@ var say = (key, lang, vars) => {
 };
 
 // src/version.js
-var PLUGIN_VERSION = "0.1.0";
+var PLUGIN_VERSION = "0.2.0";
 
 // src/panels.js
 var PANELS_KEY = "panels:v1";
@@ -4577,15 +4579,15 @@ async function countryRow(limit = 20, opts = {}) {
   return items.length ? { id: "live-country", title: "Canales en vivo", ref: "lcat:" + refCat.id, items } : null;
 }
 function b64text(s) {
-  const str = String(s || "");
-  if (!str) return "";
+  const str2 = String(s || "");
+  if (!str2) return "";
   try {
-    const bin = atob(str);
+    const bin = atob(str2);
     let out = "";
     for (let i = 0; i < bin.length; i++) out += "%" + bin.charCodeAt(i).toString(16).padStart(2, "0");
     return decodeURIComponent(out);
   } catch (_) {
-    return str;
+    return str2;
   }
 }
 var GUIDE_MAX = 50;
@@ -5525,9 +5527,31 @@ var rail = (r, key, titleProps) => ({
   size: "medium"
 });
 var barButton = (key, icon, labelKey, onPressed) => ({ type: "IconButton", key, icon, ...twin(labelKey, "labelText"), ...twin(labelKey, "tooltip"), onPressed });
+function sportsSection(items) {
+  return {
+    type: "Column",
+    key: "sports",
+    crossAxisAlignment: "stretch",
+    gap: 4,
+    children: [
+      { type: "Text", key: "sportsTitle", ...twin("sports", "text"), style: "h4" },
+      ...items.map((m) => ({
+        type: "ListTile",
+        key: "match-" + m.id,
+        dense: true,
+        ...m.logo && HTTPS2.test(m.logo) ? { leading: { type: "Image", url: m.logo, w: 32, h: 32 } } : {},
+        title: m.title,
+        titleEn: m.title,
+        subtitle: m.subtitle,
+        subtitleEn: m.subtitle,
+        onTap: { event: "go", arg: "match:" + m.query }
+      }))
+    ]
+  };
+}
 var active_ = (tab) => TAB_IDS.includes(tab) ? tab : TAB_IDS[0];
 var REFRESH_MS = 30 * 60 * 1e3;
-function browseView({ tab, data, recent, country, loading, failed, refresh = false, device = "phone", caps = [], insets }) {
+function browseView({ tab, data, recent, country, sports = [], loading, failed, refresh = false, device = "phone", caps = [], insets }) {
   const tv = device === "tv";
   const pc = phoneCaps(caps, insets);
   const fullPhone = !tv && pc.immersive;
@@ -5577,6 +5601,7 @@ function browseView({ tab, data, recent, country, loading, failed, refresh = fal
   if (catSheet) body.push(catSheet);
   if (data) {
     if (data.slides.length > 0 && !fullPhone) body.push(hero(data.slides));
+    if (active === "home" && sports.length > 0) body.push(sportsSection(sports));
     if (active === "home" && recent.length > 0) body.push(rail({ items: recent }, "recent", twin("recent", "title")));
     for (const r of data.rails) body.push(rail(r, "rail-" + r.id));
     if (active === "home" && country.length > 0) {
@@ -5594,6 +5619,7 @@ function browseView({ tab, data, recent, country, loading, failed, refresh = fal
   let stack = null, top = [];
   if (focusTv && data) {
     const tail = [];
+    if (active === "home" && sports.length > 0) tail.push(sportsSection(sports));
     if (active === "home" && country.length > 0) tail.push(roundRail(country, "country", twin("liveCountry", "text")));
     if (data.hasMore && active !== "home") tail.push({ type: "ElevatedButton", key: "moreCats", ...twin("more", "labelText"), icon: "expand_more", onPressed: "more" });
     if (data.partial) tail.push({ type: "MaterialBanner", key: "partialRows", role: "warning", ...twin("partial"), action: { ...twin("retry", "label"), onTap: "retry" } });
@@ -5822,6 +5848,58 @@ function firstPickView({ servers, failed = false, device } = {}) {
   };
 }
 
+// src/football.js
+var URL_MATCHES = "http://vegetatvoficial.duckdns.org/football_api_proxy.php?mode=matches";
+var KEY3 = "football:v1";
+var TTL_MS = 10 * 60 * 1e3;
+var LIVE2 = /* @__PURE__ */ new Set(["1H", "2H", "HT", "ET", "P", "LIVE", "INPLAY"]);
+var DONE = /* @__PURE__ */ new Set(["FT", "AET", "PEN", "CANC", "PST", "ABD"]);
+var num2 = (v) => typeof v === "number" ? v : null;
+var str = (v) => typeof v === "string" ? v : "";
+var team = (t) => ({ name: str(t && t.name), logo: str(t && t.logo) || null });
+var isLive = (m) => m.elapsed !== null || LIVE2.has(m.short);
+async function fetchMatches() {
+  let cached = null;
+  try {
+    cached = JSON.parse(get(KEY3) || "null");
+  } catch (_) {
+    cached = null;
+  }
+  const old = cached && Array.isArray(cached.matches) ? cached.matches : null;
+  if (old && Date.now() - cached.at < TTL_MS) return old;
+  try {
+    const r = await kino.fetch(URL_MATCHES, { timeoutMs: 4e3 });
+    const data = r.ok ? r.json() : null;
+    if (!data || !Array.isArray(data.response)) return old || [];
+    const today2 = (/* @__PURE__ */ new Date()).toDateString();
+    const matches = [];
+    for (const it of data.response) {
+      const f = it && it.fixture || {};
+      const t = it && it.teams || {};
+      const g = it && it.goals || {};
+      const m = {
+        id: String(it && it.id || f.id || ""),
+        date: str(f.date),
+        short: str(f.status && f.status.short),
+        elapsed: num2(f.status && f.status.elapsed),
+        league: str(it && it.league && it.league.name),
+        home: team(t.home),
+        away: team(t.away),
+        gh: num2(g.home),
+        ga: num2(g.away)
+      };
+      if (!m.id || !m.home.name || !m.away.name || DONE.has(m.short)) continue;
+      if (isLive(m) || m.short === "NS" && new Date(m.date).toDateString() === today2) matches.push(m);
+    }
+    matches.sort((a, b) => isLive(b) - isLive(a) || (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
+    put(KEY3, JSON.stringify({ at: Date.now(), matches }));
+    return matches;
+  } catch (_) {
+    return old || [];
+  }
+}
+var matchQuery = (m) => String(m.league || m.home.name).trim().slice(0, 60).trim();
+
 // src/screen.js
 var dbgUrl = (u) => {
   try {
@@ -5877,6 +5955,7 @@ var liveFeedData = null;
 var liveFeedTried = false;
 var homeLangsList = null;
 var countryCards = null;
+var sportsRows = null;
 var recentCards = null;
 var liveCats2 = null;
 var found = null;
@@ -5921,6 +6000,7 @@ function resetCaches() {
   liveFeedTried = false;
   homeLangsList = null;
   countryCards = null;
+  sportsRows = null;
   recentCards = null;
   liveCats2 = null;
   found = null;
@@ -6210,11 +6290,11 @@ function unitsFor(tab, lang) {
   const hBefore = pickedNow ? [] : ["hcheck"];
   const hAfter = [SRVS, "health", ...dailyHealth()];
   if (tab === "home") {
-    if (homeFeedData.has(lang)) return [`hfeed:${lang}`, ...countryOn() ? ["country"] : [], "recent", SRVS, "index", ...dailyHealth()];
+    if (homeFeedData.has(lang)) return [`hfeed:${lang}`, ...countryOn() ? ["country"] : [], "recent", "sports", SRVS, "index", ...dailyHealth()];
     const plan = homePlan.get(lang) || [];
     const railUnits = plan.map((p) => `hrail:${p.kind}:${lang}:${p.id}`);
     const heroUnit = railUnits.length ? [`hhero:${lang}`] : [];
-    return [`hfeed:${lang}`, ...hBefore, `hplan:${lang}`, ...railUnits, ...heroUnit, ...countryOn() ? ["country"] : [], "recent", SRVS, "index", "health", ...dailyHealth()];
+    return [`hfeed:${lang}`, ...hBefore, `hplan:${lang}`, ...railUnits, ...heroUnit, ...countryOn() ? ["country"] : [], "recent", "sports", SRVS, "index", "health", ...dailyHealth()];
   }
   if (tab === "movies" || tab === "series") {
     if (feedTabFor(tab, lang)) return [`hfeed:${lang}`, SRVS, ...dailyHealth()];
@@ -6234,6 +6314,7 @@ function memoKey(unit) {
   return prefix === "home" ? `home-${tab}:${lang}` : `${tab}:${lang}`;
 }
 function isDone(unit) {
+  if (unit === "sports") return sportsRows !== null;
   if (unit === "country") return countryCards !== null;
   if (unit === "recent") return recentCards !== null;
   if (unit === "index") return !indexNeeded();
@@ -6262,7 +6343,20 @@ function pendingUnit(state, tab, device) {
 }
 async function runUnit(unit, opts) {
   const until = opts && opts.until || 0;
-  if (unit === "country") {
+  if (unit === "sports") {
+    const two = (n) => String(n).padStart(2, "0");
+    const hhmm = (iso) => {
+      const d = new Date(iso);
+      return two(d.getHours()) + ":" + two(d.getMinutes());
+    };
+    sportsRows = (await fetchMatches()).slice(0, 6).map((m) => ({
+      id: m.id,
+      query: matchQuery(m),
+      title: `${m.home.name} vs ${m.away.name}`,
+      subtitle: m.elapsed != null ? `${m.league} \xB7 ${m.gh ?? 0}-${m.ga ?? 0} (${m.elapsed}')` : `${m.league} \xB7 ${hhmm(m.date)}`,
+      logo: m.home.logo
+    }));
+  } else if (unit === "country") {
     const row = await countryRow(20);
     countryCards = row ? row.items.map(cardOf) : [];
   } else if (unit === "recent") await loadRecent();
@@ -6360,6 +6454,7 @@ function mainView(ctx) {
     data,
     recent: recentCards || [],
     country: countryCards || [],
+    sports: sportsRows || [],
     loading: pendingUnit(state, tab, ctx.device) !== null,
     failed: !data && failed,
     // Con una pestaña del feed a la vista (Inicio/Películas/Series), se re-baja cada 30 min por si el Action publicó uno nuevo.
@@ -6684,6 +6779,7 @@ var events = {
     return { state: { lfail: null } };
   },
   go({ arg }) {
+    if (typeof arg === "string" && arg.startsWith("match:")) return { route: { push: "live" }, state: { lcat: null, lq: arg.slice(6), lfail: null } };
     if (arg === "live") return { route: { push: "live" }, state: { lcat: null, lq: null, lfail: null } };
     if (arg === "settings") return { route: { push: "settings" }, state: { srv: null, busy: false } };
     return null;

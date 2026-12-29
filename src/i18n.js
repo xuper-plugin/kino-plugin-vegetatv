@@ -23,6 +23,7 @@ export const TEXTS = Object.freeze({
   featured: ["Destacados", "Featured"],
   menu: ["Menú", "Menu"],
   live: ["En vivo", "Live"],
+  sports: ["⚽ Partidos de hoy", "⚽ Today's matches"],
   liveCountry: ["Canales de tu país", "Channels from your country"],
   liveSearchHint: ["Buscar un canal", "Search a channel"],
   liveCategory: ["Categoría", "Category"],

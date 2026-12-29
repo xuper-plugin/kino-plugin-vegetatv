@@ -111,9 +111,9 @@ test("the timer is 1 s while loading; the feed and the cheap units after it shar
   const { ticks, marks } = await runTimer(w);
   assert.equal(ticks[0].at, RENDER_MS + 1000, "the first tick 1 s after the first render (it was 1.5 s)");
   assert.ok(marks.fresh <= RENDER_MS + 1000 + 250 + RENDER_MS, `the feed painted at ${marks.fresh} ms`);
-  // hfeed (1 request) and recent (no request) in the first tick; the index alone in its own.
+  // hfeed (1 request) and recent (no request) in the first tick; today's matches alone in their own.
   assert.equal(ticks[0].requests.length, 1);
-  assert.equal(ticks.length, 1, "nothing left after the first tick: " + JSON.stringify(ticks.map((t) => t.requests.map((r) => r.path))));
+  assert.deepEqual(ticks.slice(1).map((t) => t.requests.map((r) => r.path)), [["/football_api_proxy.php"]], "only the matches left, in their own tick: " + JSON.stringify(ticks.map((t) => t.requests.map((r) => r.path))));
 });
 
 test("a big index delta: steps under a second each, so no wait is stretched past 2 s and a tapped channel waits less than a second", async () => {

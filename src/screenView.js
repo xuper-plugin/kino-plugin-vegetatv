@@ -125,9 +125,25 @@ const barButton = (key, icon, labelKey, onPressed) => ({ type: "IconButton", key
  * `data`: { slides, rails } del tab activo o null. `recent`: tarjetas. `country`: tarjetas de la fila de tu país.
  * `loading`: algo falta por cargar (el temporizador solo corre entonces). `failed`: el tab activo no cargó.
  */
+function sportsSection(items) {
+  return {
+    type: "Column", key: "sports", crossAxisAlignment: "stretch", gap: 4,
+    children: [
+      { type: "Text", key: "sportsTitle", ...twin("sports", "text"), style: "h4" },
+      ...items.map((m) => ({
+        type: "ListTile", key: "match-" + m.id, dense: true,
+        ...(m.logo && HTTPS.test(m.logo) ? { leading: { type: "Image", url: m.logo, w: 32, h: 32 } } : {}),
+        title: m.title, titleEn: m.title,
+        subtitle: m.subtitle, subtitleEn: m.subtitle,
+        onTap: { event: "go", arg: "match:" + m.query },
+      })),
+    ],
+  };
+}
+
 const active_ = (tab) => (TAB_IDS.includes(tab) ? tab : TAB_IDS[0]);
 const REFRESH_MS = 30 * 60 * 1000; // en una sesión larga, el Home del feed se vuelve a bajar cada 30 min
-export function browseView({ tab, data, recent, country, loading, failed, refresh = false, device = "phone", caps = [], insets }) {
+export function browseView({ tab, data, recent, country, sports = [], loading, failed, refresh = false, device = "phone", caps = [], insets }) {
   const tv = device === "tv";
   // A phone where Kino draws full screen (caps "immersive"): MegaVideo's frame, the hero edge to edge (src/phoneView.js).
   const pc = phoneCaps(caps, insets);
@@ -167,6 +183,7 @@ export function browseView({ tab, data, recent, country, loading, failed, refres
   if (catSheet) body.push(catSheet);
   if (data) {
     if (data.slides.length > 0 && !fullPhone) body.push(hero(data.slides));
+    if (active === "home" && sports.length > 0) body.push(sportsSection(sports));
     if (active === "home" && recent.length > 0) body.push(rail({ items: recent }, "recent", twin("recent", "title")));
     for (const r of data.rails) body.push(rail(r, "rail-" + r.id));
     if (active === "home" && country.length > 0) {
@@ -186,6 +203,7 @@ export function browseView({ tab, data, recent, country, loading, failed, refres
   let stack = null, top = [];
   if (focusTv && data) {
     const tail = [];
+    if (active === "home" && sports.length > 0) tail.push(sportsSection(sports));
     if (active === "home" && country.length > 0) tail.push(roundRail(country, "country", twin("liveCountry", "text")));
     if (data.hasMore && active !== "home") tail.push({ type: "ElevatedButton", key: "moreCats", ...twin("more", "labelText"), icon: "expand_more", onPressed: "more" });
     if (data.partial) tail.push({ type: "MaterialBanner", key: "partialRows", role: "warning", ...twin("partial"), action: { ...twin("retry", "label"), onTap: "retry" } });

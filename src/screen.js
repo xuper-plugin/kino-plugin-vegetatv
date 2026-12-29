@@ -13,6 +13,7 @@ import { fetchHomeFeed, fetchLiveFeed, publishedFeeds, hasHomeFeed } from "./hom
 import { TAB_IDS, browseView, searchView, liveView, settingsView, verifyingView, firstPickView, cardOf, slidesOf } from "./screenView.js";
 import { PLUGIN_VERSION } from "./version.js";
 import { cleanRails } from "./channelTitle.js";
+import { fetchMatches, matchQuery } from "./football.js";
 
 
 // ---- Depuración (v0.8.1): registra cada petición SIN credenciales (solo host, primer tramo del camino y `action`). ----
@@ -71,6 +72,7 @@ let liveFeedData = null; // { slides, rails, ... } de la primera pantalla de En 
 let liveFeedTried = false; // ya se intentó el feed de En vivo (haya salido o no)
 let homeLangsList = null; // idiomas disponibles (para los chips Español/Latino/España/English); se llena con el plan
 let countryCards = null;
+let sportsRows = null;
 let recentCards = null;
 let liveCats = null;
 let found = null;
@@ -112,6 +114,7 @@ function resetCaches() {
   liveFeedTried = false;
   homeLangsList = null;
   countryCards = null;
+  sportsRows = null;
   recentCards = null;
   liveCats = null;
   found = null;
@@ -412,12 +415,12 @@ function unitsFor(tab, lang) {
     // Si el feed falta/está viejo/falló, se cae a la carga en vivo progresiva (plan + una unidad por fila + hero).
     // Con el feed ya no se sondean los servidores (`health`): la pantalla está pintada y la verificación real ocurre antes de reproducir.
     // Only once a day, last (dailyHealth): the panel map and the index's server go stale otherwise.
-    if (homeFeedData.has(lang)) return [`hfeed:${lang}`, ...(countryOn() ? ["country"] : []), "recent", SRVS, "index", ...dailyHealth()];
+    if (homeFeedData.has(lang)) return [`hfeed:${lang}`, ...(countryOn() ? ["country"] : []), "recent", "sports", SRVS, "index", ...dailyHealth()];
     const plan = homePlan.get(lang) || [];
     const railUnits = plan.map((p) => `hrail:${p.kind}:${lang}:${p.id}`);
     const heroUnit = railUnits.length ? [`hhero:${lang}`] : [];
     // hfeed va primero (no necesita el chequeo): si está el feed, el Home sale sin esperar los ~3s de "Verificando…".
-    return [`hfeed:${lang}`, ...hBefore, `hplan:${lang}`, ...railUnits, ...heroUnit, ...(countryOn() ? ["country"] : []), "recent", SRVS, "index", "health", ...dailyHealth()];
+    return [`hfeed:${lang}`, ...hBefore, `hplan:${lang}`, ...railUnits, ...heroUnit, ...(countryOn() ? ["country"] : []), "recent", "sports", SRVS, "index", "health", ...dailyHealth()];
   }
   // Películas/Series: el feed (v2) también trae estas pestañas pre-armadas. Si la de este idioma ya está, se pinta al instante
   // y no se recorre el IPTV; si falta, se intenta el feed una vez (hfeed) y, si no llega o es v1, cae a la carga en vivo.
@@ -443,6 +446,7 @@ function memoKey(unit) {
 }
 
 function isDone(unit) {
+  if (unit === "sports") return sportsRows !== null;
   if (unit === "country") return countryCards !== null;
   if (unit === "recent") return recentCards !== null;
   if (unit === "index") return !indexNeeded();
@@ -476,7 +480,18 @@ function pendingUnit(state, tab, device) {
 // language the screen shows (the race prefers the accounts with a Home feed in it).
 async function runUnit(unit, opts) {
   const until = (opts && opts.until) || 0;
-  if (unit === "country") {
+  if (unit === "sports") {
+    const two = (n) => String(n).padStart(2, "0"); // QuickJS has no locale formatting options
+    const hhmm = (iso) => { const d = new Date(iso); return two(d.getHours()) + ":" + two(d.getMinutes()); };
+    sportsRows = (await fetchMatches()).slice(0, 6).map((m) => ({
+      id: m.id, query: matchQuery(m),
+      title: `${m.home.name} vs ${m.away.name}`,
+      subtitle: m.elapsed != null
+        ? `${m.league} · ${m.gh ?? 0}-${m.ga ?? 0} (${m.elapsed}')`
+        : `${m.league} · ${hhmm(m.date)}`,
+      logo: m.home.logo,
+    }));
+  } else if (unit === "country") {
     const row = await cat.countryRow(20);
     countryCards = row ? row.items.map(cardOf) : [];
   } else if (unit === "recent") await loadRecent();
@@ -587,7 +602,7 @@ function mainView(ctx) {
   const failed = unitsFor(tab, lang).some((u) => state.failed && state.failed[u]);
   // Telegram (owner's switch, src/telegram.js): the floating button and the welcome pop-up on the browse home, never on the gates above
   return tgDecorate(browseView({
-    tab, data, recent: recentCards || [], country: countryCards || [],
+    tab, data, recent: recentCards || [], country: countryCards || [], sports: sportsRows || [],
     loading: pendingUnit(state, tab, ctx.device) !== null, failed: !data && failed,
     // Con una pestaña del feed a la vista (Inicio/Películas/Series), se re-baja cada 30 min por si el Action publicó uno nuevo.
     refresh: tab !== "live" && homeFeedData.has(lang),
@@ -645,7 +660,7 @@ function unitCost(unit) {
   if (unit === "hcheck") return 400; // one step: the active server's login answer
   if (unit.startsWith("hplan:")) return cat.categoriesCached("vod") && cat.categoriesCached("series") ? 0 : 600;
   if (unit.startsWith("hrail:")) return 600;
-  return 1000; // index, the checks, country, hero, a whole tab
+  return 1000; // index, the checks, country, sports (never holds the feed's paint), hero, a whole tab
 }
 // How many "Continuar viendo" cards loadRecent still has to ask the panel for (one request each, one after another).
 function recentLookups() {
@@ -889,6 +904,7 @@ const events = {
   lcat({ value }) { return typeof value === "string" && value !== "" ? { state: { lcat: value, lfail: null } } : null; },
   lretry() { liveFound = null; return { state: { lfail: null } }; },
   go({ arg }) {
+    if (typeof arg === "string" && arg.startsWith("match:")) return { route: { push: "live" }, state: { lcat: null, lq: arg.slice(6), lfail: null } };
     if (arg === "live") return { route: { push: "live" }, state: { lcat: null, lq: null, lfail: null } };
     if (arg === "settings") return { route: { push: "settings" }, state: { srv: null, busy: false } };
     return null;

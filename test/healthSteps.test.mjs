@@ -29,6 +29,7 @@ function world(hosts, { storage = {}, feeds = false, active = 0, listAgeH = 0, b
   const track = (e, p) => { inflight.add(p); p.then(() => { e.end = net.now(); inflight.delete(p); }); return p; };
   const routes = [(url, init) => {
     const u = new URL(url);
+    if (u.pathname === "/football_api_proxy.php") return res(200, { response: [] });
     if (u.hostname === "vegetatvoficial.duckdns.org") {
       const e = { n: "boot", t: net.now(), timeoutMs: init && init.timeoutMs };
       log.push(e);

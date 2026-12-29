@@ -34,9 +34,10 @@ export const CLASSES = {
   tmdb: { match: (k) => k.startsWith("tmdb:"), budget: 24 * 1024 },
   // Snapshots de las pestañas (Inicio/Películas/Series/En vivo, una entrada por servidor+pestaña+idioma): pintan al instante al reabrir.
   homeSnap: { match: (k) => k.startsWith("homeSnap:"), budget: 40 * 1024 },
+  football: { match: (k) => k === "football:v1", budget: 16 * 1024 },
   misc: { match: () => true, budget: 2 * 1024 },
 };
-const ORDER = ["servers", "prefs", "health", "panels", "acct", "live", "avail", "cats", "hero", "hist", "recent", "idx", "tmdb", "homeSnap", "misc"];
+const ORDER = ["servers", "prefs", "health", "panels", "acct", "live", "avail", "cats", "hero", "hist", "recent", "idx", "tmdb", "homeSnap", "football", "misc"];
 const IDX = "_idx";
 const TOUCH_MS = 60 * 60 * 1000;
 const IDX_REFRESH_MS = 10 * 60 * 1000;
