@@ -1,0 +1,368 @@
+{
+  "id": "vegeta-tv",
+  "name": "Vegeta TV",
+  "version": "0.0.0",
+  "apiVersion": 35,
+  "entry": "plugin.js",
+  "description": "Películas, series y TV en vivo en Vegeta TV.",
+  "author": "xuper-plugin",
+  "homepage": "https://github.com/xuper-plugin/kino-plugin-vegetatv",
+  "hosts": [
+    {
+      "host": "vegetatvoficial.duckdns.org",
+      "insecureHttp": true
+    },
+    {
+      "host": "aquabonapra.com"
+    },
+    {
+      "host": "line.webtivi.nl",
+      "insecureHttp": true
+    },
+    {
+      "host": "line.onetiviprovision.de.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "vod.cam",
+      "insecureHttp": true
+    },
+    {
+      "host": "ccf.center",
+      "insecureHttp": true
+    },
+    {
+      "host": "diegotv99.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "ecuatvip.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "weibplus.is",
+      "insecureHttp": true
+    },
+    {
+      "host": "tossy.online",
+      "insecureHttp": true
+    },
+    {
+      "host": "mativis.ddns.net",
+      "insecureHttp": true
+    },
+    {
+      "host": "ru7cqsdwg.warstarlive.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "ott-pro.org",
+      "insecureHttp": true
+    },
+    {
+      "host": "line.lion-star25.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "210029.net",
+      "insecureHttp": true
+    },
+    {
+      "host": "nowiretv.ovh",
+      "insecureHttp": true
+    },
+    {
+      "host": "xppro.online",
+      "insecureHttp": true
+    },
+    {
+      "host": "amazing-prada.xyz",
+      "insecureHttp": true
+    },
+    {
+      "host": "velocitystreams.site",
+      "insecureHttp": true
+    },
+    {
+      "host": "ap20.fun",
+      "insecureHttp": true
+    }
+  ],
+  "fetchHosts": "any",
+  "streamHosts": "any",
+  "secrets": {
+    "feedKey": {
+      "seal": "kino-sealed:v1:a8upOWxYyv0v1o_NR88IIcNHNwwopNtF1qxCEqnMjGuZUV7VpM3t9jRNn6KgLO21ZcmFoD2V_-KRn7ZN9xqznppViA8KTp00th56hec_soeSFjtXqEMM_CfxmhIq8dG5MryKKFZM79sN8IQ52neSiF1nolHNuz02iXu3Ig",
+      "use": "cipher-key",
+      "encoding": "hex"
+    }
+  },
+  "capabilities": [
+    "home",
+    "browse",
+    "search",
+    "resolve",
+    "episodes",
+    "channels",
+    "catalog",
+    "screen"
+  ],
+  "categories": [
+    "movies",
+    "series",
+    "live"
+  ],
+  "color": "#FF6B00",
+  "icon": "icon.png",
+  "theme": {
+    "accent": "#FF6B00",
+    "onAccent": "#000000",
+    "background": "#0A0A0A",
+    "surface": "#1A1A1A",
+    "highlight": "#FFB280"
+  },
+  "section": {
+    "labelEn": "Ultra Hd",
+    "label": "Ultra Hd"
+  },
+  "settings": [
+    {
+      "key": "connection",
+      "label": "Conexión",
+      "labelEn": "Connection",
+      "type": "section",
+      "hint": "Los servidores se obtienen solos. Cambia de uno si va mal.",
+      "hintEn": "Servers are picked automatically. Switch if one misbehaves."
+    },
+    {
+      "key": "status",
+      "label": "Servidor activo",
+      "labelEn": "Active server",
+      "type": "status"
+    },
+    {
+      "key": "switchServer",
+      "label": "Cambiar servidor",
+      "labelEn": "Switch server",
+      "type": "action",
+      "hint": "Prueba el siguiente de la lista",
+      "hintEn": "Tries the next one in the list"
+    },
+    {
+      "key": "refreshServers",
+      "label": "Actualizar lista de servidores",
+      "labelEn": "Update server list",
+      "type": "action",
+      "hint": "Vuelve a pedir la lista al servicio",
+      "hintEn": "Asks the service for the list again"
+    },
+    {
+      "key": "indexStatus",
+      "label": "Índice de títulos",
+      "labelEn": "Title index",
+      "type": "status"
+    },
+    {
+      "key": "content",
+      "label": "Contenido",
+      "labelEn": "Content",
+      "type": "section"
+    },
+    {
+      "key": "showAdult",
+      "label": "Mostrar contenido 18+",
+      "labelEn": "Show 18+ content",
+      "type": "toggle",
+      "default": false,
+      "hint": "Apagado, las categorías adultas se ocultan",
+      "hintEn": "Off, adult categories are hidden",
+      "unlockWith": "adultCode"
+    },
+    {
+      "key": "liveSection",
+      "label": "En vivo",
+      "labelEn": "Live",
+      "type": "section"
+    },
+    {
+      "key": "liveFormat",
+      "label": "Formato del en vivo",
+      "labelEn": "Live format",
+      "type": "select",
+      "default": "m3u8",
+      "options": [
+        {
+          "value": "m3u8",
+          "label": "HLS (m3u8)",
+          "labelEn": "HLS (m3u8)"
+        },
+        {
+          "value": "ts",
+          "label": "MPEG-TS (ts)",
+          "labelEn": "MPEG-TS (ts)"
+        }
+      ],
+      "hint": "Si un canal no carga, prueba el otro",
+      "hintEn": "If a channel will not play, try the other"
+    },
+    {
+      "key": "homeSection",
+      "label": "Inicio",
+      "labelEn": "Home",
+      "type": "section",
+      "hint": "Una fila con los canales de tu país al final de Inicio.",
+      "hintEn": "A row with your country's channels at the end of Home."
+    },
+    {
+      "key": "homeCountry",
+      "label": "Canales de tu país en Inicio",
+      "labelEn": "Channels from your country",
+      "type": "select",
+      "default": "none",
+      "options": [
+        {
+          "value": "none",
+          "label": "Ninguno",
+          "labelEn": "None"
+        },
+        {
+          "value": "AR",
+          "label": "Argentina",
+          "labelEn": "Argentina"
+        },
+        {
+          "value": "BO",
+          "label": "Bolivia",
+          "labelEn": "Bolivia"
+        },
+        {
+          "value": "CL",
+          "label": "Chile",
+          "labelEn": "Chile"
+        },
+        {
+          "value": "CO",
+          "label": "Colombia",
+          "labelEn": "Colombia"
+        },
+        {
+          "value": "CR",
+          "label": "Costa Rica",
+          "labelEn": "Costa Rica"
+        },
+        {
+          "value": "EC",
+          "label": "Ecuador",
+          "labelEn": "Ecuador"
+        },
+        {
+          "value": "SV",
+          "label": "El Salvador",
+          "labelEn": "El Salvador"
+        },
+        {
+          "value": "ES",
+          "label": "España",
+          "labelEn": "Spain"
+        },
+        {
+          "value": "US",
+          "label": "Estados Unidos",
+          "labelEn": "United States"
+        },
+        {
+          "value": "GT",
+          "label": "Guatemala",
+          "labelEn": "Guatemala"
+        },
+        {
+          "value": "HN",
+          "label": "Honduras",
+          "labelEn": "Honduras"
+        },
+        {
+          "value": "MX",
+          "label": "México",
+          "labelEn": "Mexico"
+        },
+        {
+          "value": "PA",
+          "label": "Panamá",
+          "labelEn": "Panama"
+        },
+        {
+          "value": "PY",
+          "label": "Paraguay",
+          "labelEn": "Paraguay"
+        },
+        {
+          "value": "PE",
+          "label": "Perú",
+          "labelEn": "Peru"
+        },
+        {
+          "value": "PR",
+          "label": "Puerto Rico",
+          "labelEn": "Puerto Rico"
+        },
+        {
+          "value": "DO",
+          "label": "República Dominicana",
+          "labelEn": "Dominican Republic"
+        },
+        {
+          "value": "UY",
+          "label": "Uruguay",
+          "labelEn": "Uruguay"
+        },
+        {
+          "value": "VE",
+          "label": "Venezuela",
+          "labelEn": "Venezuela"
+        }
+      ]
+    }
+  ],
+  "screen": {
+    "label": "Ultra Hd",
+    "labelEn": "Ultra Hd",
+    "icon": "movie",
+    "menuOpens": "screen",
+    "opensFrom": [
+      "menu",
+      "settings"
+    ],
+    "settingsButton": {
+      "label": "Abrir Ultra Hd",
+      "labelEn": "Open Ultra Hd"
+    },
+    "settingsIn": "screen"
+  },
+  "provides": {
+    "catalog": {
+      "summary": "Titles this plugin finds, for the author's other plugins",
+      "calls": {
+        "search": {
+          "in": {
+            "q": "string",
+            "type": "string?"
+          },
+          "out": "Item[]"
+        }
+      },
+      "types": {
+        "Item": {
+          "id": "string",
+          "ref": "string",
+          "title": "string",
+          "kind": "string",
+          "poster": "string?",
+          "backdrop": "string?",
+          "year": "string?",
+          "overview": "string?",
+          "tmdb": "number?"
+        }
+      }
+    }
+  }
+}
