@@ -204,6 +204,7 @@ if (ONLY && !order.length) console.log(`--only ${ONLY}: no account on that host 
 console.log(`servidores a procesar: ${order.length} de ${items.length}`);
 let ok = 0, empty = 0, fail = 0;
 const builtKeys = new Set();
+const retry = []; // índices que no dieron feed (servidor no respondió, o se movió de cuenta antes de publicar): se reintentan al final
 const written = new Map(); // relative path -> the `at` sealed in it, for each feed this run wrote
 const superseded = new Set(); // paths that no longer apply: a Spanish variant the account does not have (or that is its default)
 // api() fails over to another account when one request fails, so a phase can end on another account than the one it began
@@ -228,7 +229,7 @@ for (const i of order) {
   try {
     freshKino(); // resetea los límites del shim para este servidor
     const sel = await cat.selectServer(i);
-    if (!sel.ok) { console.log(`#${i + 1} (${ms(t0)} ms): servidor no responde, se salta`); fail++; continue; }
+    if (!sel.ok) { console.log(`#${i + 1} (${ms(t0)} ms): servidor no responde, se salta`); fail++; retry.push(i); continue; }
     if (ONLY && !hostIs(sel.host)) { console.log(`#${i + 1}: answered from another host (${sel.host}), skipped`); continue; }
     const key = cat.serverKey();
     if (builtKeys.has(key)) { console.log(`#${i + 1} ${key}: ya generado (mismo servidor), se salta`); continue; }
@@ -236,7 +237,7 @@ for (const i of order) {
     let spent = phase();
     const home = await buildServer();
     if (!home) { console.log(`#${i + 1} ${key} (${ms(t0)} ms): sin contenido (${spent()})`); empty++; continue; }
-    if (moved(key) || home.serverKey !== key) { console.log(`#${i + 1} ${key} (${ms(t0)} ms): the build moved to another account midway; not published, the previous copy stays (${spent()})`); fail++; continue; }
+    if (moved(key) || home.serverKey !== key) { console.log(`#${i + 1} ${key} (${ms(t0)} ms): the build moved to another account midway; not published, the previous copy stays (${spent()})`); fail++; retry.push(i); continue; }
     const size = put(`home/${key}.enc.json`, home);
     const homeSpent = spent();
     let away = false; // a later phase moved to another account: the rest of this account is skipped
@@ -271,6 +272,27 @@ for (const i of order) {
       } catch (e) { console.log(`   en vivo: error ${feedSet.cleanError(e)} (${spent()})`); }
     }
   } catch (e) { console.log(`#${i + 1} (${ms(t0)} ms): error ${feedSet.cleanError(e)}`); fail++; }
+}
+// Reintento (una vez) de los que no dieron feed: tras recorrer el resto ya pasaron varios minutos, así que un servidor caído
+// un momento puede responder ahora. Solo el feed por defecto (lo esencial); variantes/En vivo se arrastran o se rehacen en la
+// próxima corrida. No toca los que ya se armaron (builtKeys). Igual que el bucle principal, falla suave por servidor.
+if (retry.length) console.log(`\nreintento de ${retry.length} servidor(es) sin feed...`);
+for (const i of retry) {
+  const t0 = performance.now();
+  try {
+    freshKino();
+    const sel = await cat.selectServer(i);
+    if (!sel.ok) { console.log(`#${i + 1} (reintento, ${ms(t0)} ms): sigue sin responder`); continue; }
+    const key = cat.serverKey();
+    if (builtKeys.has(key)) continue; // otro índice del mismo servidor ya se armó
+    builtKeys.add(key);
+    const spent = phase();
+    const home = await buildServer();
+    if (!home || moved(key) || home.serverKey !== key) { console.log(`#${i + 1} ${key} (reintento, ${ms(t0)} ms): sin contenido o cambió de cuenta (${spent()})`); continue; }
+    const size = put(`home/${key}.enc.json`, home);
+    console.log(`#${i + 1} ${key} (reintento, ${ms(t0)} ms): ${home.rows.length} filas, ${size} -> ${key}.enc.json (${spent()}); recuperado`);
+    ok++; fail--;
+  } catch (e) { console.log(`#${i + 1} (reintento, ${ms(t0)} ms): error ${feedSet.cleanError(e)}`); }
 }
 console.log(`\nlisto: ${ok} ok, ${empty} vacíos, ${fail} fallos.`);
 if (!ok) console.log("::warning::no account was built in this run; only the previous set's younger feeds are kept");
