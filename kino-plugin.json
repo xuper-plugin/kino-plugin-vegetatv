@@ -1,7 +1,7 @@
 {
   "id": "vegeta-tv",
   "name": "Vegeta TV",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "apiVersion": 35,
   "entry": "plugin.js",
   "description": "Películas, series y TV en vivo en Vegeta TV.",
@@ -112,18 +112,21 @@
     "series",
     "live"
   ],
-  "color": "#FF6B00",
+  "color": "#5F00D0",
   "icon": "icon.png",
   "theme": {
-    "accent": "#FF6B00",
+    "accent": "#FFC92E",
     "onAccent": "#000000",
-    "background": "#0A0A0A",
-    "surface": "#1A1A1A",
-    "highlight": "#FFB280"
+    "background": "#000000",
+    "surface": "#1B1530",
+    "highlight": "#D8A8F0"
+  },
+  "enhancements": {
+    "36": {}
   },
   "section": {
-    "labelEn": "Ultra Hd",
-    "label": "Ultra Hd"
+    "labelEn": "Vegeta TV",
+    "label": "Vegeta TV"
   },
   "settings": [
     {
@@ -324,8 +327,8 @@
     }
   ],
   "screen": {
-    "label": "Ultra Hd",
-    "labelEn": "Ultra Hd",
+    "label": "Vegeta TV",
+    "labelEn": "Vegeta TV",
     "icon": "movie",
     "menuOpens": "screen",
     "opensFrom": [
@@ -333,8 +336,8 @@
       "settings"
     ],
     "settingsButton": {
-      "label": "Abrir Ultra Hd",
-      "labelEn": "Open Ultra Hd"
+      "label": "Abrir Vegeta TV",
+      "labelEn": "Open Vegeta TV"
     },
     "settingsIn": "screen"
   },
@@ -367,6 +370,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "e65eb5bb7d4ec3334c6a77cf10453ff06e9581a3665cc0673346a3a72cbd7b8ad85aea3398c2558e2168eaf60789efe54740be3404ee9179e81f69a676d7d00c"
+    "value": "0f37416a5119c1fde9fb0ca4836222b567e6c64293701b12a6a80493a36f835d38bbfeccaf34cb1af93269780b85825b35741ba7816e2a908928009a611a1105"
   }
 }

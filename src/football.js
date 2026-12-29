@@ -11,6 +11,10 @@ const num = (v) => (typeof v === "number" ? v : null);
 const str = (v) => (typeof v === "string" ? v : "");
 const team = (t) => ({ name: str(t && t.name), logo: str(t && t.logo) || null });
 const isLive = (m) => m.elapsed !== null || LIVE.has(m.short);
+// De la más a la menos seguida; el proxy solo da el nombre de la liga.
+const LEAGUES = [/champions/, /libertadores/, /world cup|mundial|eliminator|qualif/, /la ?liga\b/, /premier/, /betplay|primera a\b/, /liga mx/,
+  /^(?!.*bra[sz]il).*serie a\b/, /bundesliga/, /ligue 1/, /portugal|primeira liga/, /bra[sz]il/, /argentin|liga profesional/];
+const rank = (m) => { const i = LEAGUES.findIndex((re) => re.test(m.league.toLowerCase())); return i < 0 ? LEAGUES.length : i; };
 
 export async function fetchMatches() {
   let cached = null;
@@ -37,7 +41,7 @@ export async function fetchMatches() {
       // Scores and states change: only what is on now or still to start today.
       if (isLive(m) || (m.short === "NS" && new Date(m.date).toDateString() === today)) matches.push(m);
     }
-    matches.sort((a, b) => isLive(b) - isLive(a) || (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
+    matches.sort((a, b) => isLive(b) - isLive(a) || rank(a) - rank(b) || (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
     put(KEY, JSON.stringify({ at: Date.now(), matches }));
     return matches;
   } catch (_) {

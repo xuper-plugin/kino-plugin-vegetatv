@@ -1,0 +1,1513 @@
+{
+ "v": 1,
+ "at": 1798545528261,
+ "serverKey": "ll6l5k",
+ "estrenos": [
+  {
+   "id": "m969681",
+   "ref": "vod:1353:mp4",
+   "title": "Spider-Man: Un nuevo día",
+   "kind": "movie",
+   "tmdb": 969681,
+   "poster": "https://image.tmdb.org/t/p/w342/fBFjaDWfNslvrs6bJjknmG27wOS.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/subj7knTn4DeS6KS7qI66EQKe9i.jpg",
+   "year": 2026,
+   "nota": 8.4,
+   "fama": 4,
+   "min": 145
+  },
+  {
+   "id": "m1300968",
+   "ref": "vod:1570:mp4",
+   "title": "Los juegos del hambre: Amanecer en la cosecha",
+   "kind": "movie",
+   "tmdb": 1300968,
+   "poster": "https://image.tmdb.org/t/p/w342/8K4lZ5oepk3kArMWfQuqSegxSRe.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/aqFZcr2dxSZ2UwWSo1WC6C0rwDf.jpg",
+   "year": 2026,
+   "nota": 7.6,
+   "fama": 1,
+   "min": 159
+  },
+  {
+   "id": "m1368337",
+   "ref": "vod:1571:mp4",
+   "title": "La Odisea",
+   "kind": "movie",
+   "tmdb": 1368337,
+   "poster": "https://image.tmdb.org/t/p/w342/sRxbUe5FB25Gde0e2FnwwSckpXb.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/iDiTY1wA35YWzTmXLTtqaxtN6tc.jpg",
+   "year": 2026,
+   "nota": 8,
+   "fama": 5,
+   "min": 173
+  },
+  {
+   "id": "m940009",
+   "ref": "vod:1572:mp4",
+   "title": "Ray Gunn",
+   "kind": "movie",
+   "tmdb": 940009,
+   "poster": "https://image.tmdb.org/t/p/w342/qSQsLCVSl3vRJhb3rOHr91eD8Z4.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/16Ofd22lSAlOxnKPffIuJiUrBm.jpg",
+   "year": 2026,
+   "nota": 7.9,
+   "fama": 7,
+   "min": 120
+  },
+  {
+   "id": "m1248832",
+   "ref": "vod:1573:mp4",
+   "title": "Digger",
+   "kind": "movie",
+   "tmdb": 1248832,
+   "poster": "https://image.tmdb.org/t/p/w342/oIrTl4UIlGvbMV1iicpgxjTMYPw.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/pZAcSPLxpYN42kCHUD8rpyyotRC.jpg",
+   "year": 2026,
+   "nota": 7.4,
+   "fama": 2,
+   "min": 129
+  },
+  {
+   "id": "m1423191",
+   "ref": "vod:1574:mp4",
+   "title": "Resident Evil: Noche cero",
+   "kind": "movie",
+   "tmdb": 1423191,
+   "poster": "https://image.tmdb.org/t/p/w342/hSfOgxhZu604ZGd2nMYp3EDh6nD.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/3icyRAqgakNcQn6aDVz9libFmBA.jpg",
+   "year": 2026,
+   "nota": 7.5,
+   "fama": 12,
+   "min": 94
+  },
+  {
+   "id": "m1286656",
+   "ref": "vod:1010:mp4",
+   "title": "Yo soy Rocky",
+   "kind": "movie",
+   "tmdb": 1286656,
+   "poster": "https://image.tmdb.org/t/p/w342/okZinlQ2KjZNGWeBtOgttI8s9P4.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/1lnnjBCRLZzKRhQipK5zm61YkPe.jpg",
+   "year": 2026,
+   "nota": 8.1,
+   "fama": 15,
+   "min": 128
+  },
+  {
+   "id": "m1457866",
+   "ref": "vod:1575:mp4",
+   "title": "Las nuevas desventuras de Cliff Booth",
+   "kind": "movie",
+   "tmdb": 1457866,
+   "poster": "https://image.tmdb.org/t/p/w342/ecpgaSBL6rfCmkMN9346OShItZ8.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/mvq0BxiAkkoYo1lLJ5rS6rssqll.jpg",
+   "year": 2026,
+   "nota": 7.3,
+   "fama": 6,
+   "min": 141
+  },
+  {
+   "id": "m1400940",
+   "ref": "vod:1576:mp4",
+   "title": "Clayface",
+   "kind": "movie",
+   "tmdb": 1400940,
+   "poster": "https://image.tmdb.org/t/p/w342/avCm6vJzdIz9SCIZJ2CuBupGWDQ.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/egKlexikp6Gty2xgd7TacPnS3oF.jpg",
+   "year": 2026,
+   "nota": 7.7,
+   "fama": 16,
+   "min": 109
+  },
+  {
+   "id": "m1084244",
+   "ref": "vod:1577:mp4",
+   "title": "Toy Story 5",
+   "kind": "movie",
+   "tmdb": 1084244,
+   "poster": "https://image.tmdb.org/t/p/w342/zkQmhKTszD48vEcjIfwAlqLnGSr.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/qjTqY5coNiz6sVtPng40IzltsoN.jpg",
+   "year": 2026,
+   "nota": 8.2,
+   "fama": 20,
+   "min": 102
+  }
+ ],
+ "duelo": [
+  {
+   "id": "s259909",
+   "ref": "vod:1578:mp4",
+   "title": "Dexter: Resurrección",
+   "kind": "series",
+   "tmdb": 259909,
+   "poster": "https://image.tmdb.org/t/p/w342/9g3aBbdil24htceqmx7xLdFISOj.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/vcpj6rRDS93ImHCLPY8bwBuFGjR.jpg",
+   "year": 2025,
+   "nota": 8.6
+  },
+  {
+   "id": "m940009",
+   "ref": "vod:1572:mp4",
+   "title": "Ray Gunn",
+   "kind": "movie",
+   "tmdb": 940009,
+   "poster": "https://image.tmdb.org/t/p/w342/qSQsLCVSl3vRJhb3rOHr91eD8Z4.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/16Ofd22lSAlOxnKPffIuJiUrBm.jpg",
+   "year": 2026,
+   "nota": 7.9
+  },
+  {
+   "id": "m1286656",
+   "ref": "vod:1010:mp4",
+   "title": "Yo soy Rocky",
+   "kind": "movie",
+   "tmdb": 1286656,
+   "poster": "https://image.tmdb.org/t/p/w342/okZinlQ2KjZNGWeBtOgttI8s9P4.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/1lnnjBCRLZzKRhQipK5zm61YkPe.jpg",
+   "year": 2026,
+   "nota": 8.1
+  },
+  {
+   "id": "s224377",
+   "ref": "vod:1579:mp4",
+   "title": "Harry Potter",
+   "kind": "series",
+   "tmdb": 224377,
+   "poster": "https://image.tmdb.org/t/p/w342/zy6sHYOk3o46jZ0h1AVdpHNV9xD.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/wqN3ZqCQfVYuLFowJ0vBFijcpQH.jpg",
+   "year": 2026,
+   "nota": 7.9
+  }
+ ],
+ "cartas": [
+  {
+   "id": "peleas",
+   "title": "Torneos y peleas",
+   "titleEn": "Tournaments and fights",
+   "img": "https://image.tmdb.org/t/p/w780/bacOuUnRBoAO1NjMfsAGX2EKRrS.jpg",
+   "focus": 30,
+   "ids": [
+    1366,
+    1885,
+    11690,
+    10222,
+    14756,
+    45317,
+    312221,
+    480530,
+    677179,
+    1286656
+   ]
+  },
+  {
+   "id": "robos",
+   "title": "Robos y atracos",
+   "titleEn": "Heists",
+   "img": "https://image.tmdb.org/t/p/w780/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg",
+   "focus": 70,
+   "ids": [
+    27205,
+    102899,
+    339403,
+    75656,
+    500,
+    161,
+    562,
+    629,
+    291805,
+    51497,
+    402900,
+    949,
+    163,
+    184,
+    512195,
+    388,
+    9654,
+    23168,
+    9679,
+    503736
+   ]
+  },
+  {
+   "id": "espias",
+   "title": "Espías",
+   "titleEn": "Spies",
+   "img": "https://image.tmdb.org/t/p/w780/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg",
+   "focus": 78,
+   "ids": [
+    27205,
+    207703,
+    37724,
+    36557,
+    497698,
+    577922,
+    206647,
+    343668,
+    2501,
+    954,
+    177677,
+    353081,
+    47971,
+    10764,
+    49013,
+    956,
+    955,
+    370172,
+    296098,
+    203801
+   ]
+  },
+  {
+   "id": "samurais",
+   "title": "Samuráis",
+   "titleEn": "Samurai",
+   "img": "https://image.tmdb.org/t/p/w780/rZjRoASxOOyafFruGRuDBzL7dZ8.jpg",
+   "focus": 50,
+   "ids": [
+    5842,
+    17810,
+    456611,
+    10116,
+    41474,
+    16692,
+    41477,
+    24746,
+    245917,
+    31374,
+    432985,
+    1230393,
+    525660,
+    31378,
+    41482,
+    24293,
+    41486,
+    34019,
+    32631,
+    14455
+   ]
+  },
+  {
+   "id": "monstruos",
+   "title": "Monstruos gigantes",
+   "titleEn": "Giant monsters",
+   "img": "https://image.tmdb.org/t/p/w780/8tNX8s3j1O0eqilOQkuroRLyOZA.jpg",
+   "focus": 66,
+   "ids": [
+    458576,
+    700391,
+    9397,
+    339967,
+    42684,
+    315011,
+    1678,
+    295830,
+    11533,
+    449574,
+    598331,
+    1180831,
+    11071,
+    340382,
+    829402,
+    536115,
+    15767,
+    1381071,
+    1682,
+    421467
+   ]
+  },
+  {
+   "id": "zombis",
+   "title": "Zombis",
+   "titleEn": "Zombies",
+   "img": "https://image.tmdb.org/t/p/w780/ePgD1cwmklyrFBjl6z96IuixuSY.jpg",
+   "focus": 60,
+   "ids": [
+    6479,
+    72190,
+    19908,
+    294254,
+    747,
+    76492,
+    170,
+    22970,
+    396535,
+    336843,
+    1576,
+    338967,
+    82654,
+    159824,
+    1562,
+    8329,
+    1577,
+    7737,
+    764,
+    924
+   ]
+  },
+  {
+   "id": "espacio",
+   "title": "En el espacio",
+   "titleEn": "In space",
+   "img": "https://image.tmdb.org/t/p/w780/8sNiAPPYU14PUepFNeSNGUTiHW.jpg",
+   "focus": 72,
+   "ids": [
+    157336,
+    299536,
+    118340,
+    283995,
+    11,
+    286217,
+    10681,
+    140607,
+    348,
+    49047,
+    438631,
+    274870,
+    70981,
+    75612,
+    679,
+    13475,
+    9738,
+    54138,
+    126889,
+    687163
+   ]
+  },
+  {
+   "id": "mafia",
+   "title": "Mafia",
+   "titleEn": "Mob",
+   "img": "https://image.tmdb.org/t/p/w780/tSPT36ZKlP2WVHJLM4cQPLSzv3b.jpg",
+   "focus": 50,
+   "ids": [
+    238,
+    1422,
+    769,
+    240,
+    111,
+    23483,
+    398978,
+    242,
+    524,
+    9366,
+    9798,
+    4147,
+    239,
+    9470,
+    319,
+    112205,
+    169917,
+    1607,
+    180299,
+    37233
+   ]
+  },
+  {
+   "id": "autos",
+   "title": "Autos y carreras",
+   "titleEn": "Cars and racing",
+   "img": "https://image.tmdb.org/t/p/w780/fS7da7VlfUcXQsZIB0KL9P5gWmh.jpg",
+   "focus": 80,
+   "ids": [
+    401478,
+    11950,
+    217316,
+    14140,
+    10348,
+    520765,
+    236028,
+    16411,
+    42246,
+    972433,
+    27236,
+    20379,
+    74523,
+    1596275,
+    401544,
+    13539,
+    773867,
+    1915,
+    22885,
+    818511
+   ]
+  },
+  {
+   "id": "vampiros",
+   "title": "Vampiros",
+   "titleEn": "Vampires",
+   "img": "https://image.tmdb.org/t/p/w780/weAYfu6FfrNxEDJ3xH1XpgQcqUv.jpg",
+   "focus": 50,
+   "ids": [
+    8966,
+    18239,
+    50620,
+    76492,
+    50619,
+    24021,
+    62213,
+    36647,
+    7131,
+    277,
+    755,
+    628,
+    49017,
+    6114,
+    1233413,
+    36586,
+    526896,
+    400155,
+    123553,
+    834
+   ]
+  },
+  {
+   "id": "superheroes",
+   "title": "Superhéroes",
+   "titleEn": "Superheroes",
+   "img": "https://image.tmdb.org/t/p/w780/wAk0yKrhAmvsoMvlKs4QImhvK5X.jpg",
+   "focus": 34,
+   "ids": [
+    297761,
+    557,
+    102899,
+    297762,
+    263115,
+    100402,
+    383498,
+    9806,
+    209112,
+    1930,
+    76338,
+    324857,
+    429617,
+    335983,
+    299537,
+    558,
+    177572,
+    127585,
+    49521,
+    559
+   ]
+  },
+  {
+   "id": "dinosaurios",
+   "title": "Dinosaurios",
+   "titleEn": "Dinosaurs",
+   "img": "https://image.tmdb.org/t/p/w780/dF6FjTZzRTENfB4R17HDN20jLT2.jpg",
+   "focus": 50,
+   "ids": [
+    135397,
+    329,
+    351286,
+    1593,
+    399566,
+    330,
+    8355,
+    254,
+    331,
+    507086,
+    105864,
+    88751,
+    823464,
+    1234821,
+    8967,
+    700391,
+    12144,
+    1101383,
+    10567,
+    888
+   ]
+  },
+  {
+   "id": "reales",
+   "title": "Hechos reales",
+   "titleEn": "True stories",
+   "img": "https://image.tmdb.org/t/p/w780/sCzcYW9h55WcesOqA12cgEr9Exw.jpg",
+   "focus": 40,
+   "ids": [
+    597,
+    106646,
+    281957,
+    77338,
+    205596,
+    374720,
+    424,
+    424694,
+    857,
+    640,
+    466272,
+    324786,
+    1271,
+    769,
+    190859,
+    37799,
+    490132,
+    138843,
+    872585,
+    76203
+   ]
+  },
+  {
+   "id": "sobrevivir",
+   "title": "Sobrevivir",
+   "titleEn": "Survival",
+   "img": "https://image.tmdb.org/t/p/w780/uT895WNwm0aIJRtGizcQhrejWUo.jpg",
+   "focus": 40,
+   "ids": [
+    76341,
+    286217,
+    281957,
+    101299,
+    374720,
+    6479,
+    530915,
+    87827,
+    8358,
+    110415,
+    423,
+    747,
+    74,
+    106,
+    336843,
+    1091,
+    9693,
+    619264,
+    507086,
+    20504
+   ]
+  },
+  {
+   "id": "tiempo",
+   "title": "Viajes en el tiempo",
+   "titleEn": "Time travel",
+   "img": "https://image.tmdb.org/t/p/w780/mKIkGoyuR71qz6FdiEiOjxvBQcS.jpg",
+   "focus": 50,
+   "ids": [
+    63,
+    87101,
+    1954,
+    59436,
+    9339,
+    296,
+    206487,
+    9532,
+    241259,
+    31011,
+    290859,
+    10096,
+    7551,
+    16996,
+    298618,
+    696806,
+    869,
+    588228,
+    871,
+    576845
+   ]
+  },
+  {
+   "id": "ghibli",
+   "title": "Studio Ghibli",
+   "titleEn": "Studio Ghibli",
+   "img": "https://image.tmdb.org/t/p/w780/mSDsSDwaP3E7dEfUPWy4J0djt4O.jpg",
+   "focus": 55,
+   "ids": [
+    129,
+    4935,
+    128,
+    8392,
+    12477,
+    12429,
+    10515,
+    16859,
+    11621,
+    149870,
+    51739,
+    508883,
+    15370,
+    37797,
+    149871,
+    242828,
+    83389
+   ]
+  },
+  {
+   "id": "pixar",
+   "title": "Pixar",
+   "titleEn": "Pixar",
+   "img": "https://image.tmdb.org/t/p/w780/xtj3EhrFHMrZCLTWH6LarEXAG8r.jpg",
+   "focus": 50,
+   "ids": [
+    574074,
+    13061,
+    13926,
+    594530,
+    16187,
+    532953,
+    258152,
+    747059,
+    574093,
+    546728,
+    345637,
+    979163,
+    706860,
+    574089,
+    532952,
+    141423,
+    72962,
+    574091,
+    24328,
+    171536
+   ]
+  },
+  {
+   "id": "dc",
+   "title": "DC",
+   "titleEn": "DC",
+   "img": "https://image.tmdb.org/t/p/w780/rlay2M5QYvi6igbGcFjq8jxeusY.jpg",
+   "focus": 50,
+   "ids": [
+    475557,
+    297761,
+    297762,
+    297802,
+    141052,
+    414906,
+    791373,
+    495764,
+    287947,
+    436969,
+    464052,
+    436270,
+    324849,
+    298618,
+    594767,
+    572802,
+    565770,
+    43641,
+    474395,
+    408220
+   ]
+  },
+  {
+   "id": "marvel",
+   "title": "Marvel",
+   "titleEn": "Marvel",
+   "img": "https://image.tmdb.org/t/p/w780/34jW8LvjRplM8Pv06cBFDpLlenR.jpg",
+   "focus": 34,
+   "ids": [
+    429617,
+    299537,
+    559,
+    363088,
+    1724,
+    497698,
+    453395,
+    566525,
+    533535,
+    524434,
+    616037,
+    447365,
+    1979,
+    505642,
+    969681,
+    1250,
+    640146,
+    986056,
+    617126,
+    609681
+   ]
+  }
+ ],
+ "estudios": [
+  "ghibli",
+  "pixar",
+  "dc",
+  "marvel"
+ ],
+ "peleadores": [
+  {
+   "id": "16483",
+   "name": "Stallone",
+   "total": 41,
+   "ids": [
+    1246,
+    1368,
+    1369,
+    1371,
+    1367,
+    1370,
+    1366,
+    1374,
+    1375,
+    2142,
+    1825,
+    1835,
+    2636,
+    10375,
+    10461,
+    10477,
+    11228,
+    21610,
+    23916,
+    7555
+   ]
+  },
+  {
+   "id": "18897",
+   "name": "Jackie Chan",
+   "total": 40,
+   "ids": [
+    2109,
+    10204,
+    10044,
+    1729,
+    10610,
+    10622,
+    10348,
+    10753,
+    10771,
+    20083,
+    10951,
+    10974,
+    10975,
+    11134,
+    11198,
+    11205,
+    5174,
+    5175,
+    11230,
+    11537
+   ]
+  },
+  {
+   "id": "15111",
+   "name": "Van Damme",
+   "total": 33,
+   "ids": [
+    10134,
+    10222,
+    10596,
+    3513,
+    10366,
+    2019,
+    10413,
+    10908,
+    10861,
+    20411,
+    11690,
+    11667,
+    24411,
+    8831,
+    9091,
+    9103,
+    9594,
+    9349,
+    9399,
+    9405
+   ]
+  },
+  {
+   "id": "976",
+   "name": "Statham",
+   "total": 29,
+   "ids": [
+    100,
+    107,
+    10016,
+    2312,
+    1948,
+    10431,
+    4108,
+    10483,
+    10796,
+    10851,
+    5289,
+    7515,
+    8848,
+    9759,
+    9335,
+    27578,
+    27582,
+    9654,
+    9991,
+    13387
+   ]
+  },
+  {
+   "id": "1100",
+   "name": "Arnold",
+   "total": 28,
+   "ids": [
+    106,
+    218,
+    280,
+    296,
+    861,
+    865,
+    415,
+    2099,
+    10999,
+    5227,
+    6280,
+    8452,
+    9493,
+    9268,
+    9279,
+    9946,
+    9604,
+    9610,
+    9626,
+    9387
+   ]
+  },
+  {
+   "id": "1336",
+   "name": "Jet Li",
+   "total": 21,
+   "ids": [
+    79,
+    944,
+    2085,
+    2140,
+    10027,
+    1729,
+    1735,
+    10275,
+    10616,
+    10617,
+    10619,
+    10618,
+    10623,
+    10431,
+    10796,
+    11143,
+    20811,
+    7549,
+    9460,
+    27578
+   ]
+  },
+  {
+   "id": "1341",
+   "name": "Donnie Yen",
+   "total": 16,
+   "ids": [
+    79,
+    10618,
+    10703,
+    30596,
+    6038,
+    12211,
+    34179,
+    13127,
+    40213,
+    35854,
+    36586,
+    14756,
+    37472,
+    15860,
+    47854,
+    17808
+   ]
+  },
+  {
+   "id": "1620",
+   "name": "Michelle Yeoh",
+   "total": 23,
+   "ids": [
+    146,
+    1272,
+    714,
+    1735,
+    11134,
+    11143,
+    9381,
+    13405,
+    37034,
+    44092,
+    1114894,
+    77878,
+    372981,
+    263341,
+    18707,
+    945729,
+    278924,
+    967941,
+    377264,
+    450001
+   ]
+  },
+  {
+   "id": "6384",
+   "name": "Keanu Reeves",
+   "total": 35,
+   "ids": [
+    859,
+    468,
+    1089,
+    561,
+    1266,
+    2044,
+    2046,
+    603,
+    604,
+    605,
+    1546,
+    1552,
+    10200,
+    1637,
+    1648,
+    1649,
+    1689,
+    3101,
+    1813,
+    1921
+   ]
+  },
+  {
+   "id": "6885",
+   "name": "Charlize Theron",
+   "total": 27,
+   "ids": [
+    385687,
+    504,
+    2155,
+    1715,
+    1813,
+    10609,
+    1921,
+    2749,
+    2779,
+    2900,
+    4958,
+    20766,
+    6973,
+    8202,
+    11978,
+    8960,
+    9039,
+    9466,
+    9591,
+    9822
+   ]
+  }
+ ],
+ "sagas": [
+  {
+   "id": "1241",
+   "title": "Harry Potter",
+   "titleEn": "Harry Potter",
+   "img": "https://image.tmdb.org/t/p/w780/kmEsQL2vOTA0jnM28fXS45Ky8kX.jpg",
+   "ids": [
+    671,
+    672,
+    673,
+    674,
+    675,
+    767,
+    12444,
+    12445
+   ]
+  },
+  {
+   "id": "9485",
+   "title": "Rápidos y furiosos",
+   "titleEn": "Fast and Furious",
+   "img": "https://image.tmdb.org/t/p/w780/z5A5W3WYJc3UVEWljSGwdjDgQ0j.jpg",
+   "ids": [
+    9799,
+    584,
+    9615,
+    13804,
+    51497,
+    82992,
+    168259,
+    337339,
+    384018,
+    385128,
+    385687
+   ]
+  },
+  {
+   "id": "10",
+   "title": "Star Wars",
+   "titleEn": "Star Wars",
+   "img": "https://image.tmdb.org/t/p/w780/iY2ujEY2m68OTTlPFTiHub9joHS.jpg",
+   "ids": [
+    11,
+    1891,
+    1892,
+    1893,
+    1894,
+    1895,
+    140607,
+    181808,
+    181812
+   ]
+  },
+  {
+   "id": "87359",
+   "title": "Misión: Imposible",
+   "titleEn": "Mission: Impossible",
+   "img": "https://image.tmdb.org/t/p/w780/mroWh717g0Ah2c0rrPGW6f3EWMM.jpg",
+   "ids": [
+    954,
+    955,
+    956,
+    56292,
+    177677,
+    353081,
+    575264,
+    575265
+   ]
+  },
+  {
+   "id": "328",
+   "title": "Jurassic Park",
+   "titleEn": "Jurassic Park",
+   "img": "https://image.tmdb.org/t/p/w780/njFixYzIxX8jsn6KMSEtAzi4avi.jpg",
+   "ids": [
+    329,
+    330,
+    331,
+    135397,
+    351286,
+    507086,
+    1234821
+   ]
+  },
+  {
+   "id": "295",
+   "title": "Piratas del Caribe",
+   "titleEn": "Pirates of the Caribbean",
+   "img": "https://image.tmdb.org/t/p/w780/wxgD3fB5lQ2sGJLog0rvXW049Pf.jpg",
+   "ids": [
+    22,
+    58,
+    285,
+    1865,
+    166426
+   ]
+  },
+  {
+   "id": "86311",
+   "title": "Avengers",
+   "titleEn": "Avengers",
+   "img": "https://image.tmdb.org/t/p/w780/2UNUv4NJdC36E5myDHACBJ99EwL.jpg",
+   "ids": [
+    24428,
+    99861,
+    299536,
+    299534,
+    1003596
+   ]
+  },
+  {
+   "id": "404609",
+   "title": "John Wick",
+   "titleEn": "John Wick",
+   "img": "https://image.tmdb.org/t/p/w780/fSwYa5q2xRkBoOOjueLpkLf3N1m.jpg",
+   "ids": [
+    245891,
+    324552,
+    458156,
+    603692
+   ]
+  },
+  {
+   "id": "264",
+   "title": "Volver al futuro",
+   "titleEn": "Back to the Future",
+   "img": "https://image.tmdb.org/t/p/w780/c9C9Pg2QctyjZHRmS0P8rZg1OTA.jpg",
+   "ids": [
+    105,
+    165,
+    196
+   ]
+  },
+  {
+   "id": "726871",
+   "title": "Duna",
+   "titleEn": "Dune",
+   "img": "https://image.tmdb.org/t/p/w780/ygVSGv86R0BTOKJIb8RQ1sFxs4q.jpg",
+   "ids": [
+    438631,
+    693134,
+    1170608
+   ]
+  }
+ ],
+ "ponte": {
+  "saga": "726871",
+  "estreno": {
+   "id": "m1170608",
+   "ref": "vod:1021:mp4",
+   "title": "Duna: Parte tres",
+   "kind": "movie",
+   "tmdb": 1170608,
+   "poster": "https://image.tmdb.org/t/p/w342/qvbjgZjq4DPNHX2LGaXO6wGrchm.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/Ab0xvjvnZIbqKUItfX08jf1qH17.jpg",
+   "year": 2026
+  },
+  "ids": [
+   438631,
+   693134
+  ],
+  "min": 322
+ },
+ "top10": [
+  {
+   "id": "m1300968",
+   "ref": "vod:1570:mp4",
+   "title": "Los juegos del hambre: Amanecer en la cosecha",
+   "kind": "movie",
+   "tmdb": 1300968,
+   "poster": "https://image.tmdb.org/t/p/w342/8K4lZ5oepk3kArMWfQuqSegxSRe.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/aqFZcr2dxSZ2UwWSo1WC6C0rwDf.jpg",
+   "year": 2026
+  },
+  {
+   "id": "m1248832",
+   "ref": "vod:1573:mp4",
+   "title": "Digger",
+   "kind": "movie",
+   "tmdb": 1248832,
+   "poster": "https://image.tmdb.org/t/p/w342/oIrTl4UIlGvbMV1iicpgxjTMYPw.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/pZAcSPLxpYN42kCHUD8rpyyotRC.jpg",
+   "year": 2026
+  },
+  {
+   "id": "s224377",
+   "ref": "vod:1579:mp4",
+   "title": "Harry Potter",
+   "kind": "series",
+   "tmdb": 224377,
+   "poster": "https://image.tmdb.org/t/p/w342/zy6sHYOk3o46jZ0h1AVdpHNV9xD.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/wqN3ZqCQfVYuLFowJ0vBFijcpQH.jpg",
+   "year": 2026
+  },
+  {
+   "id": "m969681",
+   "ref": "vod:1353:mp4",
+   "title": "Spider-Man: Un nuevo día",
+   "kind": "movie",
+   "tmdb": 969681,
+   "poster": "https://image.tmdb.org/t/p/w342/fBFjaDWfNslvrs6bJjknmG27wOS.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/subj7knTn4DeS6KS7qI66EQKe9i.jpg",
+   "year": 2026
+  },
+  {
+   "id": "m1368337",
+   "ref": "vod:1571:mp4",
+   "title": "La Odisea",
+   "kind": "movie",
+   "tmdb": 1368337,
+   "poster": "https://image.tmdb.org/t/p/w342/sRxbUe5FB25Gde0e2FnwwSckpXb.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/iDiTY1wA35YWzTmXLTtqaxtN6tc.jpg",
+   "year": 2026
+  },
+  {
+   "id": "m1457866",
+   "ref": "vod:1575:mp4",
+   "title": "Cliff Booth",
+   "kind": "movie",
+   "tmdb": 1457866,
+   "poster": "https://image.tmdb.org/t/p/w342/ecpgaSBL6rfCmkMN9346OShItZ8.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/mvq0BxiAkkoYo1lLJ5rS6rssqll.jpg",
+   "year": 2026
+  },
+  {
+   "id": "m940009",
+   "ref": "vod:1572:mp4",
+   "title": "Ray Gunn",
+   "kind": "movie",
+   "tmdb": 940009,
+   "poster": "https://image.tmdb.org/t/p/w342/qSQsLCVSl3vRJhb3rOHr91eD8Z4.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/16Ofd22lSAlOxnKPffIuJiUrBm.jpg",
+   "year": 2026
+  },
+  {
+   "id": "m1423191",
+   "ref": "vod:1574:mp4",
+   "title": "Resident Evil: Noche cero",
+   "kind": "movie",
+   "tmdb": 1423191,
+   "poster": "https://image.tmdb.org/t/p/w342/hSfOgxhZu604ZGd2nMYp3EDh6nD.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/3icyRAqgakNcQn6aDVz9libFmBA.jpg",
+   "year": 2026
+  },
+  {
+   "id": "m1400940",
+   "ref": "vod:1576:mp4",
+   "title": "Clayface",
+   "kind": "movie",
+   "tmdb": 1400940,
+   "poster": "https://image.tmdb.org/t/p/w342/avCm6vJzdIz9SCIZJ2CuBupGWDQ.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/egKlexikp6Gty2xgd7TacPnS3oF.jpg",
+   "year": 2026
+  },
+  {
+   "id": "m1084244",
+   "ref": "vod:1577:mp4",
+   "title": "Toy Story 5",
+   "kind": "movie",
+   "tmdb": 1084244,
+   "poster": "https://image.tmdb.org/t/p/w342/zkQmhKTszD48vEcjIfwAlqLnGSr.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/qjTqY5coNiz6sVtPng40IzltsoN.jpg",
+   "year": 2026
+  }
+ ],
+ "anime": {
+  "page": {
+   "es": "a-0a1b2c3d-es.webp",
+   "en": "a-0a1b2c3d-en.webp"
+  },
+  "items": [
+   {
+    "id": "s95479",
+    "ref": "vod:1580:mp4",
+    "title": "Jujutsu Kaisen",
+    "kind": "series",
+    "tmdb": 95479,
+    "poster": "https://image.tmdb.org/t/p/w342/zKFkzRn1UyE11Jv9CJjVmvmQFvR.jpg",
+    "backdrop": "https://image.tmdb.org/t/p/w780/gmECX1DvFgdUPjtio2zaL8BPYPu.jpg",
+    "year": 2020,
+    "eps": 59
+   },
+   {
+    "id": "s240411",
+    "ref": "vod:1581:mp4",
+    "title": "DAN DA DAN",
+    "kind": "series",
+    "tmdb": 240411,
+    "poster": "https://image.tmdb.org/t/p/w342/wQy1dCYgdSwoY78aKFTWFT1xADX.jpg",
+    "backdrop": "https://image.tmdb.org/t/p/w780/uNTrRKIOyKYISthoeizghtXPEOK.jpg",
+    "year": 2024,
+    "eps": 24
+   },
+   {
+    "id": "s127532",
+    "ref": "vod:1582:mp4",
+    "title": "Solo Leveling",
+    "kind": "series",
+    "tmdb": 127532,
+    "poster": "https://image.tmdb.org/t/p/w342/eCD7WS9h4lCT8N4Xavc9u8R1IGk.jpg",
+    "backdrop": "https://image.tmdb.org/t/p/w780/xMNH87maNLt9n2bMDYeI6db5VFm.jpg",
+    "year": 2024,
+    "eps": 25
+   },
+   {
+    "id": "s63926",
+    "ref": "vod:1583:mp4",
+    "title": "One Punch Man",
+    "kind": "series",
+    "tmdb": 63926,
+    "poster": "https://image.tmdb.org/t/p/w342/a8BknzvFVK5EZ83rKg1a83iwaj0.jpg",
+    "backdrop": "https://image.tmdb.org/t/p/w780/s0w8JbuNNxL1YgaHeDWih12C3jG.jpg",
+    "year": 2015,
+    "eps": 37
+   }
+  ],
+  "nuevos": [
+   {
+    "id": "s312359",
+    "ref": "vod:1584:mp4",
+    "title": "Dragon Ball Super: Beerus",
+    "kind": "series",
+    "tmdb": 312359,
+    "poster": "https://image.tmdb.org/t/p/w342/sGuCmIy8kEmx3FWZyMj654rF6g8.jpg",
+    "backdrop": "https://image.tmdb.org/t/p/w780/kIDWT8gOEu6AufLKvT3Zq0gRodh.jpg",
+    "year": 2026,
+    "ep": "E12",
+    "next": "2027-01-03T12:00:00.000Z"
+   },
+   {
+    "id": "s73223",
+    "ref": "vod:1585:mp4",
+    "title": "Black Clover",
+    "kind": "series",
+    "tmdb": 73223,
+    "poster": "https://image.tmdb.org/t/p/w342/zObHoFAX6P7DirR2dybN3cVC1Ms.jpg",
+    "backdrop": "https://image.tmdb.org/t/p/w780/AsaEmDMgrt9MCCTXxUzY9PtFZko.jpg",
+    "year": 2017,
+    "ep": "T2 E13",
+    "next": "2027-01-02T12:00:00.000Z"
+   }
+  ],
+  "tipos": [
+   {
+    "id": "peleas",
+    "title": "Peleas",
+    "titleEn": "Fights",
+    "items": [
+     {
+      "id": "s95479",
+      "ref": "vod:1580:mp4",
+      "title": "Jujutsu Kaisen",
+      "kind": "series",
+      "tmdb": 95479,
+      "poster": "https://image.tmdb.org/t/p/w342/zKFkzRn1UyE11Jv9CJjVmvmQFvR.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w780/gmECX1DvFgdUPjtio2zaL8BPYPu.jpg",
+      "year": 2020
+     },
+     {
+      "id": "s63926",
+      "ref": "vod:1583:mp4",
+      "title": "One Punch Man",
+      "kind": "series",
+      "tmdb": 63926,
+      "poster": "https://image.tmdb.org/t/p/w342/a8BknzvFVK5EZ83rKg1a83iwaj0.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w780/s0w8JbuNNxL1YgaHeDWih12C3jG.jpg",
+      "year": 2015
+     },
+     {
+      "id": "s73223",
+      "ref": "vod:1585:mp4",
+      "title": "Black Clover",
+      "kind": "series",
+      "tmdb": 73223,
+      "poster": "https://image.tmdb.org/t/p/w342/zObHoFAX6P7DirR2dybN3cVC1Ms.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w780/AsaEmDMgrt9MCCTXxUzY9PtFZko.jpg",
+      "year": 2017
+     }
+    ]
+   },
+   {
+    "id": "fantasia",
+    "title": "Fantasía",
+    "titleEn": "Fantasy",
+    "items": [
+     {
+      "id": "s127532",
+      "ref": "vod:1582:mp4",
+      "title": "Solo Leveling",
+      "kind": "series",
+      "tmdb": 127532,
+      "poster": "https://image.tmdb.org/t/p/w342/eCD7WS9h4lCT8N4Xavc9u8R1IGk.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w780/xMNH87maNLt9n2bMDYeI6db5VFm.jpg",
+      "year": 2024
+     },
+     {
+      "id": "s240411",
+      "ref": "vod:1581:mp4",
+      "title": "DAN DA DAN",
+      "kind": "series",
+      "tmdb": 240411,
+      "poster": "https://image.tmdb.org/t/p/w342/wQy1dCYgdSwoY78aKFTWFT1xADX.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w780/uNTrRKIOyKYISthoeizghtXPEOK.jpg",
+      "year": 2024
+     }
+    ]
+   },
+   {
+    "id": "deportes",
+    "title": "Deportes",
+    "titleEn": "Sports",
+    "items": [
+     {
+      "id": "s60572",
+      "ref": "vod:1586:mp4",
+      "title": "Pokémon",
+      "kind": "series",
+      "tmdb": 60572,
+      "poster": "https://image.tmdb.org/t/p/w342/w57GROjoeTJktLIlINOMYjMJmnZ.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w780/yYpQV25I7XB6S0POJOScPjxYWV5.jpg",
+      "year": 1997
+     },
+     {
+      "id": "s30983",
+      "ref": "vod:1587:mp4",
+      "title": "Detective Conan",
+      "kind": "series",
+      "tmdb": 30983,
+      "poster": "https://image.tmdb.org/t/p/w342/gW14n6xxONXrya8CIDhRe5Ada7U.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w780/z67lpMtm8YGykJO4p89meuNMvj8.jpg",
+      "year": 1996
+     }
+    ]
+   },
+   {
+    "id": "peliculas",
+    "title": "Películas",
+    "titleEn": "Movies",
+    "items": [
+     {
+      "id": "s65733",
+      "ref": "vod:1588:mp4",
+      "title": "Doraemon, el gato cósmico",
+      "kind": "series",
+      "tmdb": 65733,
+      "poster": "https://image.tmdb.org/t/p/w342/78jz6L1hy4rwaRHQwPtr7MisYaJ.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w780/c2oiRa7V3bQzof4wVGzLXtWJ5QU.jpg",
+      "year": 2005
+     },
+     {
+      "id": "s34860",
+      "ref": "vod:1589:mp4",
+      "title": "忍たま乱太郎",
+      "kind": "series",
+      "tmdb": 34860,
+      "poster": "https://image.tmdb.org/t/p/w342/fzNiSp0HhCthOTYu9IYWlPPa7fU.jpg",
+      "backdrop": "https://image.tmdb.org/t/p/w780/4fVwc77cov2q9i0szzYhlkAaqza.jpg",
+      "year": 1993
+     }
+    ]
+   }
+  ]
+ },
+ "caps": [
+  {
+   "id": "s259909",
+   "ref": "vod:1578:mp4",
+   "title": "Dexter: Resurrección",
+   "kind": "series",
+   "tmdb": 259909,
+   "poster": "https://image.tmdb.org/t/p/w342/9g3aBbdil24htceqmx7xLdFISOj.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/vcpj6rRDS93ImHCLPY8bwBuFGjR.jpg",
+   "year": 2025,
+   "ep": "T2 E9",
+   "next": "2027-01-03T12:00:00.000Z"
+  },
+  {
+   "id": "s224377",
+   "ref": "vod:1579:mp4",
+   "title": "Harry Potter",
+   "kind": "series",
+   "tmdb": 224377,
+   "poster": "https://image.tmdb.org/t/p/w342/zy6sHYOk3o46jZ0h1AVdpHNV9xD.jpg",
+   "backdrop": "https://image.tmdb.org/t/p/w780/wqN3ZqCQfVYuLFowJ0vBFijcpQH.jpg",
+   "year": 2026,
+   "ep": "T1 E2",
+   "next": "2027-01-03T12:00:00.000Z"
+  }
+ ],
+ "canales": [
+  {
+   "id": "c1",
+   "ref": "live:2001:ts",
+   "title": "ESPN 1"
+  },
+  {
+   "id": "c2",
+   "ref": "live:2002:ts",
+   "title": "Caracol"
+  },
+  {
+   "id": "c3",
+   "ref": "live:2003:ts",
+   "title": "HBO"
+  },
+  {
+   "id": "c4",
+   "ref": "live:2004:ts",
+   "title": "Cartoon Network"
+  },
+  {
+   "id": "c5",
+   "ref": "live:2005:ts",
+   "title": "AMC"
+  }
+ ]
+}

@@ -3,7 +3,7 @@
 // igual que la app original. El usuario no configura nada.
 
 import { fetchHomeFeed } from "./homeFeed.js";
-import { noteRecent } from "./recent.js";
+import { noteRecent, noteSeries } from "./recent.js";
 import { put, jsonSize } from "./store.js";
 import { indexFitsServer, indexSource, indexCategoryNames, indexSearch, indexStep, indexReady, indexStale, resolveIdxRef, indexLabel, cleanTitle, findKey, parseIdxRef } from "./titleIndex.js";
 import { enrichTmdb } from "./tmdbLazy.js";
@@ -140,6 +140,16 @@ export function serverKey() {
   const st = readSrvs();
   const srv = st && Array.isArray(st.list) ? st.list[st.idx] : null;
   return keyOf(srv);
+}
+
+/** Server [i] (the active one by default) as the screens name it, from what is stored (no request, never its host): { n, label, flag } or null. */
+export function serverNow(i) {
+  const st = readSrvs();
+  const at = i == null ? st && st.idx : Number(i);
+  const srv = st && Array.isArray(st.list) ? st.list[at] : null;
+  if (!srv) return null;
+  const fi = flagInfo(srv.name);
+  return { n: at + 1, label: fi ? fi.name : srv.name || "", flag: fi ? fi.code : "" };
 }
 
 // El servidor de la lista cuya clave es [k] (para resolver una fuente alternativa contra ese servidor).
@@ -1569,6 +1579,9 @@ const serverCats = async (kind, wanted = [], srv, opts) => {
   return out;
 };
 
+// A qué serie, temporada y capítulo pertenece cada id de capítulo (por servidor), para "Seguir viendo" al reproducirlo.
+const epMemo = new Map();
+
 export async function episodes(ref) {
   if (String(ref || "").startsWith("idx:s:")) ref = await resolveIdxRef(ref, fetchCategory, serverCats);
   const id = String(ref || "").replace(/^series:/, "");
@@ -1608,6 +1621,13 @@ export async function episodes(ref) {
   }
 
   eps.sort((a, b) => a.season - b.season || a.number - b.number);
+  const title = displayTitle(info.name);
+  if (title) {
+    const aKey = serverKey();
+    const year = String(info.year || info.releaseDate || info.release_date || "").slice(0, 4);
+    const card = { id: "series-" + id, ref: "series:" + id, title, kind: "series", poster: seriesInfo.poster, ...(year ? { year } : {}) };
+    for (const e of eps) epMemo.set(aKey + ":" + e.ref.split(":")[1], { id, card: { ...card, ep: `T${e.season} E${e.number}`, epEn: `S${e.season} E${e.number}` } });
+  }
   return { series: seriesInfo, episodes: eps };
 }
 
@@ -2165,6 +2185,8 @@ export async function resolve(ref) {
     if (!/^\d+$/.test(epId)) throw kino.error("not_found");
     const aKey = serverKey();
     recordAvail("e:" + epId, aKey, ext); // el servidor activo lo tiene
+    const seen = epMemo.get(aKey + ":" + epId);
+    if (seen) noteSeries(seen.id, aKey, seen.card);
     const out = { url: `${url}/series/${username}/${password}/${epId}.${ext}` };
     const alts = /^\d+$/.test(seriesId) ? buildAlternatives("e:" + epId, aKey, (k) => `at:${k}~e~${epId}~${ext}~${seriesId}~${tok}`) : [];
     if (alts.length) { out.alternatives = alts; out.label = niceLabel(active); } // etiqueta del servidor activo en el menú "Servidor"
@@ -2191,6 +2213,13 @@ export async function vodInfoItem(streamId) {
     duration_secs: info.duration_secs,
     tmdb_id: info.tmdb_id,
   }, false);
+}
+
+// ¿El servidor activo la tiene todavía? Solo a él y en 4 s: api() saltaría a otro, donde ese id es otra película.
+export async function activeHasVod(streamId) {
+  const st = readSrvs();
+  const d = await callServer(st.list[st.idx], "get_vod_info", { vod_id: String(streamId) }, { timeoutMs: EXPLICIT_TIMEOUT_MS });
+  return !!((d.movie_data && d.movie_data.name) || (d.info && d.info.name));
 }
 
 // Une a un item la ficha guardada (fondo, tmdb, duración) si la hay.

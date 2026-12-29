@@ -10,10 +10,25 @@ import { indexStep, indexNeeded, idxRefFor, findKey } from "./titleIndex.js";
 import { enrichTmdb, tmdbAvailable } from "./tmdbLazy.js";
 import { LANG_ORDER, isLang } from "./names.js";
 import { fetchHomeFeed, fetchLiveFeed, publishedFeeds, hasHomeFeed } from "./homeFeed.js";
-import { TAB_IDS, browseView, searchView, liveView, settingsView, verifyingView, firstPickView, cardOf, slidesOf } from "./screenView.js";
+import { TAB_IDS, POLL_MS, REFRESH_MS, browseView, searchView, liveView, settingsView, verifyingView, firstPickView, caminoWaitView, cardOf, slidesOf } from "./screenView.js";
 import { PLUGIN_VERSION } from "./version.js";
 import { cleanRails } from "./channelTitle.js";
 import { fetchMatches, matchQuery } from "./football.js";
+import { refreshTorneo, readTorneo, resetTorneo, loadCaminos, caminoOf, countsOf, allSagas } from "./torneo.js";
+import { markSeen, unmarkFrom, pending, setPending, clearPending } from "./vistas.js";
+import { phoneCaps, menuSheet } from "./phoneView.js";
+import { countNodes, lighter } from "./ui/scene.js";
+import { torneoPhone } from "./ui/torneo.js";
+import { torneoMas } from "./ui/torneoMas.js";
+import { torneoTv } from "./ui/torneoTv.js";
+import { caminoView } from "./ui/camino.js";
+import { albumView } from "./ui/album.js";
+import { servidoresView } from "./ui/servidores.js";
+
+// The views of the "torneo" Home, replaceable by the tests (they check what each one is given, not its drawing).
+export const VIEWS = { torneoPhone, torneoMas, torneoTv, caminoView, albumView, servidoresView };
+const NODE_BUDGET = 590; // Kino draws 600
+const TORNEO_STATE = () => ({ tPick: 0, tCard: 0, tFight: 0, tDuel: { a: 0, b: 1, next: 2, win: -1 }, tAnime: null, tChannel: -1, aTab: "temas" });
 
 
 // ---- Depuración (v0.8.1): registra cada petición SIN credenciales (solo host, primer tramo del camino y `action`). ----
@@ -56,7 +71,7 @@ const CHANNELS_CAP = 60;
 const RAILS_PER_TAB = 12;
 const RAIL_ITEMS = 20;
 const FEATURED = 6;
-const SCREEN_ROUTES = ["main", "search", "live", "settings"];
+const SCREEN_ROUTES = ["main", "search", "live", "settings", "path", "album", "servers"];
 
 const memo = new Map();
 const liveChans = new Map();
@@ -74,6 +89,10 @@ let homeLangsList = null; // idiomas disponibles (para los chips Español/Latino
 let countryCards = null;
 let sportsRows = null;
 let recentCards = null;
+let matchList = null; // today's matches as fetchMatches gives them (the torneo Home draws its own)
+let torneoTried = null; // server key whose torneo was already asked in this session
+let caminosTried = null; // the same for the Home's `caminos` unit
+let caminosKey = null; // server key whose routes are in memory
 let liveCats = null;
 let found = null;
 let liveFound = null;
@@ -116,9 +135,14 @@ function resetCaches() {
   countryCards = null;
   sportsRows = null;
   recentCards = null;
+  torneoTried = null;
+  caminosTried = null;
+  caminosKey = null;
+  resetTorneo();
   liveCats = null;
   found = null;
   liveFound = null;
+  onlyCat.clear();
 }
 
 // ---- snapshot del Home (pintado instantáneo al reabrir) ----
@@ -126,7 +150,7 @@ function resetCaches() {
 // memoria, se pintan las del snapshot (marcadas como viejas); el `tick` recarga por detrás y las reemplaza por las frescas.
 const HOME_SNAP_PREFIX = "homeSnap:";
 const SNAP_V = 3;
-const SNAP_MAX = 10 * 1024 - 100; // por pestaña, as Kino counts the store (jsonSize, its key included): 4 fit homeSnap's 40 KB
+const SNAP_MAX = 6 * 1024 - 100; // por pestaña, as Kino counts the store (jsonSize, its key included): 4 fit homeSnap's 24 KB
 const slimCard = (c) => ({ id: c.id, ref: c.ref, title: c.title, ...(c.kind ? { kind: c.kind } : {}), ...(c.poster ? { poster: c.poster } : {}) });
 const snapKey = (tab, lang) => HOME_SNAP_PREFIX + "v" + SNAP_V + ":" + cat.serverKey() + ":" + tab + ":" + (lang || "-");
 const slimRail = (r, per) => ({ id: r.id, title: r.title, ref: r.ref, items: (r.items || []).slice(0, per).map(slimCard) });
@@ -137,7 +161,7 @@ function writeTabSnap(tab, lang, slides, rails) {
   try {
     if (!rails || !rails.length) return;
     // Se recorta hasta caber: menos ítems por fila y, si hace falta, menos filas. Tarjetas slim (lo que una fila necesita).
-    for (const maxRails of [rails.length, 10, 8, 6]) {
+    for (const maxRails of [rails.length, 10, 8, 6, 4, 3]) {
       for (let per = 10; per >= 5; per -= 2) {
         const slim = { v: SNAP_V, slides: (slides || []).slice(0, FEATURED).map(slimCard), rails: rails.slice(0, maxRails).map((r) => slimRail(r, per)) };
         const text = JSON.stringify(slim);
@@ -324,7 +348,7 @@ async function loadLiveTab() {
 async function loadRecent() {
   const key = cat.serverKey();
   const out = [];
-  const seen = new Set();
+  const seen = new Map(); // name -> the TMDB ids already listed under it (0: unknown)
   let lookups = 0;
   // Se leen los recientes de TODOS los servidores. Los del servidor activo usan su ref directo (rápido); los de otro servidor
   // se resuelven por título con el índice (idxRefFor), para que "Continuar viendo" no se pierda al cambiar de servidor.
@@ -339,15 +363,16 @@ async function loadRecent() {
       } catch (_) { card = null; }
     }
     if (!card || (card.adult && !cat.showAdult())) continue;
-    const dk = findKey(card.title);
-    if (!dk || seen.has(dk)) continue;
+    // The same name is the same title, unless TMDB says otherwise: the two «Karate Kid» are two films.
+    const dk = findKey(card.title), tmdb = (card.ids && card.ids.tmdb) || 0, listed = seen.get(dk);
+    if (!dk || (listed && (!tmdb || listed.has(0) || listed.has(tmdb)))) continue;
     let ref = card.ref;
     if (e.srv !== key) {
       const ix = idxRefFor(card.kind, card.title, card.year);
       if (!ix) continue; // sin año no se puede resolver en otro servidor
       ref = ix;
     }
-    seen.add(dk);
+    seen.set(dk, (listed || new Set()).add(tmdb));
     out.push(ref === card.ref ? card : { ...card, ref });
     if (out.length >= 12) break;
   }
@@ -397,7 +422,10 @@ const checkKind = (unit) => (unit === "panels" || cat.panelsStale() ? "full" : "
 // After the content in every plan: the server list renewed once it is 6 h old (`srvs`), before the checks that probe it.
 const SRVS = "srvs";
 
-function unitsFor(tab, lang) {
+// The "torneo" Home needs a Kino that draws it: full screen on a phone, focusDetails on a TV.
+const torneoCapable = (device, caps) => Array.isArray(caps) && caps.includes(device === "tv" ? "focusDetails" : "immersive");
+
+function unitsFor(tab, lang, capable = false) {
   // First run: the race picks the server (Spanish first); if it found none, the health check, the automatic pick over the
   // accounts that answered it, and only then the manual picker.
   if (!serverChosen()) return raceTried ? ["health", "autopick", "pick"] : ["race"];
@@ -408,6 +436,11 @@ function unitsFor(tab, lang) {
   // old (SRVS; the content's own calls keep the cached list).
   const hBefore = pickedNow ? [] : ["hcheck"];
   const hAfter = [SRVS, "health", ...dailyHealth()];
+  // With a torneo the Home comes whole from famili: no feed, no walk of the server. Without one (yet), today's units after it.
+  if (tab === "home" && capable) {
+    if (readTorneo()) return ["torneo", "recent", "sports", "caminos", SRVS, "index", ...dailyHealth()];
+    return ["torneo", ...unitsFor(tab, lang)];
+  }
   if (tab === "home") {
     // El Home carga fila por fila: primero el plan (categorías ordenadas), luego UNA unidad por fila (`hrail:...`), que aparece
     // apenas carga; país, recientes e índice van al final. Hasta tener el plan, solo health + plan.
@@ -447,6 +480,8 @@ function memoKey(unit) {
 
 function isDone(unit) {
   if (unit === "sports") return sportsRows !== null;
+  if (unit === "torneo") return torneoTried === cat.serverKey();
+  if (unit === "caminos") return caminosTried === cat.serverKey();
   if (unit === "country") return countryCards !== null;
   if (unit === "recent") return recentCards !== null;
   if (unit === "index") return !indexNeeded();
@@ -469,10 +504,10 @@ function isDone(unit) {
   return memo.has(memoKey(unit));
 }
 
-function pendingUnit(state, tab, device) {
+function pendingUnit(state, tab, capable) {
   const failed = state.failed || {};
   const lang = wantedLang(state);
-  return unitsFor(tab, lang).find((u) => !isDone(u) && !failed[u]) || null;
+  return unitsFor(tab, lang, capable).find((u) => !isDone(u) && !failed[u]) || null;
 }
 
 // opts.until: a deadline (ms since the epoch) for the units the first run's tick runs (the race, or the health check and the
@@ -483,7 +518,8 @@ async function runUnit(unit, opts) {
   if (unit === "sports") {
     const two = (n) => String(n).padStart(2, "0"); // QuickJS has no locale formatting options
     const hhmm = (iso) => { const d = new Date(iso); return two(d.getHours()) + ":" + two(d.getMinutes()); };
-    sportsRows = (await fetchMatches()).slice(0, 6).map((m) => ({
+    matchList = await fetchMatches();
+    sportsRows = matchList.slice(0, 6).map((m) => ({
       id: m.id, query: matchQuery(m),
       title: `${m.home.name} vs ${m.away.name}`,
       subtitle: m.elapsed != null
@@ -494,6 +530,12 @@ async function runUnit(unit, opts) {
   } else if (unit === "country") {
     const row = await cat.countryRow(20);
     countryCards = row ? row.items.map(cardOf) : [];
+  } else if (unit === "torneo") {
+    torneoTried = cat.serverKey();
+    await refreshTorneo(until ? { timeoutMs: Math.max(1000, until - Date.now()) } : {});
+  } else if (unit === "caminos") {
+    const key = (caminosTried = cat.serverKey());
+    if (await loadCaminos()) caminosKey = key;
   } else if (unit === "recent") await loadRecent();
   else if (unit === "index") {
     // Un paso corto por tick: el índice se llena a ratos sin frenar el Home. "paused" = sigue en el próximo tick.
@@ -590,6 +632,9 @@ function mainView(ctx) {
   }
   const tab = tabOf(state, ctx.route);
   const lang = wantedLang(state);
+  const capable = torneoCapable(ctx.device, ctx.caps);
+  const torneo = tab === "home" && capable ? readTorneo() : null;
+  if (torneo) return torneoScreen(ctx, torneo, state);
   const data = tabData(tab, lang, state);
   { const sig = tab + "|" + lang + "|" + (data ? (data.stale ? "snap" : "data:" + (data.rails || []).length) : "null") + "|" + (homeFeedData.has(lang) ? "feed" : "nofeed");
     if (sig !== dbgLastView) { dbgLastView = sig; console.log("[dbg] view tab=" + tab + " lang=" + lang + " data=" + (data ? (data.stale ? "SNAPSHOT" : "rails=" + (data.rails || []).length) : "NULL(skeleton)") + " feedForLang=" + homeFeedData.has(lang) + " movieFeedTab=" + !!feedTabFor("movies", lang)); } }
@@ -598,16 +643,95 @@ function mainView(ctx) {
   // real del servidor ocurre antes de reproducir (resolve). Solo se muestra "Verificando…" cuando no hay nada que pintar.
   // Right after the first run's race picked the server (pickedNow) it already answered: the Home's loading layout, not
   // "Verificando…", while its rows load.
-  if (!data && !pickedNow && unitsFor(tab, lang).includes("hcheck") && !isDone("hcheck") && !(state.failed && state.failed.hcheck)) return tgDecorate(verifyingView({ device: ctx.device }), ctx);
-  const failed = unitsFor(tab, lang).some((u) => state.failed && state.failed[u]);
+  if (!data && !pickedNow && unitsFor(tab, lang, capable).includes("hcheck") && !isDone("hcheck") && !(state.failed && state.failed.hcheck)) return tgDecorate(verifyingView({ device: ctx.device }), ctx);
+  const failed = unitsFor(tab, lang, capable).some((u) => state.failed && state.failed[u]);
   // Telegram (owner's switch, src/telegram.js): the floating button and the welcome pop-up on the browse home, never on the gates above
   return tgDecorate(browseView({
     tab, data, recent: recentCards || [], country: countryCards || [], sports: sportsRows || [],
-    loading: pendingUnit(state, tab, ctx.device) !== null, failed: !data && failed,
+    loading: pendingUnit(state, tab, capable) !== null, failed: !data && failed,
     // Con una pestaña del feed a la vista (Inicio/Películas/Series), se re-baja cada 30 min por si el Action publicó uno nuevo.
     refresh: tab !== "live" && homeFeedData.has(lang),
     device: ctx.device, caps: ctx.caps, insets: ctx.insets,
   }), ctx);
+}
+
+// ---- the "torneo" Home and its routes (src/ui/) ----
+function viewCtx(c) {
+  let video = false;
+  try { video = kino.screen.widgets.includes("video"); } catch (_) { video = false; }
+  return {
+    en: c.lang === "en", tv: c.device === "tv", insets: phoneCaps(c.caps, c.insets).insets, server: cat.serverNow(),
+    caps: Array.isArray(c.caps) ? c.caps : [], recent: recentCards || [], matches: matchList || [], video,
+  };
+}
+
+const identity = (x) => [x.ref, x.kind, x.id].join("|");
+/** The titles [n] opens or plays. */
+function openedBy(n, out = new Set()) {
+  if (!n || typeof n !== "object") return out;
+  const g = n.go && (n.go.title || n.go.play);
+  if (g) out.add(identity(g));
+  else for (const v of Object.values(n)) openedBy(v, out);
+  return out;
+}
+
+// A `go` names a title by its ref, id and name only; Kino takes the rest (year, TMDB id, poster) from the card with that ref on
+// the screen, and this design draws none of Kino's cards. A rail that is never drawn carries them: without it the path's
+// «Karate Kid» (1984) opened the page of the 2010 film.
+function withCards(tree, cards) {
+  const items = [...new Map(cards.map((x) => [identity(x), x])).values()]
+    .map((x) => cardOf({ ...x, year: x.year ? String(x.year) : "", ids: x.ids || (x.tmdb ? { tmdb: x.tmdb } : null) }));
+  if (!items.length) return tree;
+  const body = tree.body, slot = body.items ? "items" : "children";
+  return { ...tree, body: { ...body, [slot]: [...(body[slot] || []), { type: "titleRail", key: "title-cards", title: "Vegeta TV", hidden: true, items }] } };
+}
+
+function withHomeCards(tree, t) {
+  const need = openedBy(tree);
+  const a = t.anime || { items: [], nuevos: [], tipos: [] };
+  const cards = [...(recentCards || []), ...t.estrenos, ...t.duelo, ...t.top10, ...t.caps, ...(t.ponte ? [t.ponte.estreno] : []), ...a.items, ...a.nuevos, ...a.tipos.flatMap((x) => x.items),
+    ...allSagas().flatMap((g) => (caminoOf(g.id) || { stops: [] }).stops)];
+  return withCards(tree, cards.filter((x) => need.has(identity(x))));
+}
+
+function torneoScreen(c, data, state) {
+  const timer = pendingUnit(state, "home", true) !== null ? { every: { ms: POLL_MS, event: "tick" } } : { every: { ms: REFRESH_MS, event: "hrefresh" } };
+  const vctx = viewCtx(c);
+  if (vctx.tv) return tgDecorate({ ...withHomeCards(VIEWS.torneoTv(vctx, data, state), data), ...timer }, c);
+  let shown = data, more = VIEWS.torneoMas(vctx, data, state);
+  for (;;) {
+    const tree = tgDecorate(withHomeCards({ type: "Scaffold", immersive: true, ...timer, body: VIEWS.torneoPhone(vctx, shown, state, more) }, data), c);
+    if (countNodes(tree) <= NODE_BUDGET) return tree;
+    // Over the budget: first fewer episodes and sagas, then the last sections go.
+    if (shown === data) { shown = lighter(data); more = VIEWS.torneoMas(vctx, shown, state); continue; }
+    if (!more.length) return tree;
+    more = more.slice(0, -1);
+  }
+}
+
+const routeId = (route) => String((route && ((route.params && route.params.id) || (route.args && route.args.id))) || "");
+
+// The groups beside [id]'s own (cartas, peleadores or sagas), itself included: the camino's «Otros caminos».
+function othersOf(t, id) {
+  const list = [t.cartas, t.peleadores, allSagas()].find((l) => l.some((g) => String(g.id) === id)) || [];
+  return list.map((g) => ({ ...g, title: g.title || g.name, titleEn: g.titleEn || g.title || g.name }));
+}
+
+function caminoScreen(c, name, state) {
+  const t = readTorneo();
+  if (!t || caminosKey !== cat.serverKey()) return caminoWaitView({ failed: state.cfail === true, device: c.device });
+  if (name === "album") return VIEWS.albumView(viewCtx(c), { ...t, sagas: allSagas() }, state);
+  const id = routeId(c.route);
+  const camino = caminoOf(id);
+  return camino && camino.stops.length ? withCards(VIEWS.caminoView(viewCtx(c), camino, state, othersOf(t, id)), camino.stops) : caminoWaitView({ missing: true, device: c.device });
+}
+
+// What servidores.json says server [x] (its list index, or the list item) carries, or null.
+function countsFor(x) {
+  const i = x && typeof x === "object" ? x.i : x;
+  let srv = null;
+  try { srv = JSON.parse(kino.storage.get("srvs")).list[i]; } catch (_) { srv = null; }
+  return countsOf(srv ? cat.keyOf(srv) : String(i));
 }
 
 export async function screen(ctx) {
@@ -633,6 +757,12 @@ export async function screen(ctx) {
       }
       return liveView({ cats: liveCats, cat: cur, items: cur !== null && liveChans.has(cur) ? liveChans.get(cur) : null, failed, device: c.device });
     }
+    if (name === "path" || name === "album") return caminoScreen({ ...c, state }, name, state);
+    if (name === "servers") {
+      let list;
+      try { list = await cat.serverList(); } catch (_) { list = { current: -1, items: [] }; }
+      return VIEWS.servidoresView(viewCtx(c), list, countsFor);
+    }
     if (name === "settings") {
       let appVersion = "";
       try { appVersion = typeof kino.appVersion === "string" ? kino.appVersion : ""; } catch (_) { appVersion = ""; }
@@ -656,10 +786,10 @@ const INDEX_STEP_MS = 900;
 // What a unit is expected to take, from its requests (a panel list ~0.5 s, a GitHub file ~0.25 s, a login ~0.3 s).
 function unitCost(unit) {
   if (unit === "recent") return recentLookups() * 300;
-  if (unit === "lfeed" || unit.startsWith("hfeed:")) return 300;
+  if (unit === "lfeed" || unit === "torneo" || unit.startsWith("hfeed:")) return 300;
   if (unit === "hcheck") return 400; // one step: the active server's login answer
   if (unit.startsWith("hplan:")) return cat.categoriesCached("vod") && cat.categoriesCached("series") ? 0 : 600;
-  if (unit.startsWith("hrail:")) return 600;
+  if (unit === "caminos" || unit.startsWith("hrail:")) return 600;
   return 1000; // index, the checks, country, sports (never holds the feed's paint), hero, a whole tab
 }
 // How many "Continuar viendo" cards loadRecent still has to ask the panel for (one request each, one after another).
@@ -686,7 +816,7 @@ const FIRST_HEALTH_MIN_MS = 10000;
 // after a slow tick (twice what that tick took) between the race, the health check, the automatic pick and the feed.
 function fitsFirstRun(unit, until) {
   const left = until - Date.now();
-  if (serverChosen()) return (unit === "lfeed" || unit.startsWith("hfeed:")) && left >= FIRST_FEED_MIN_MS;
+  if (serverChosen()) return (unit === "torneo" || unit === "lfeed" || unit.startsWith("hfeed:")) && left >= FIRST_FEED_MIN_MS;
   if (unit === "health") return left >= FIRST_HEALTH_MIN_MS;
   if (unit === "autopick") return true; // the health check's answers: no request (a race over its list checks its own time)
   if (unit === "pick") return cat.serverListFresh(); // the cached list: no request
@@ -719,15 +849,11 @@ function serverSheet(servers) {
   const cur = servers.current;
   const rows = (servers.items || []).slice(0, 60).map((s) => {
     const sel = s.i === cur;
-    const hasCountry = s.label !== s.host;
-    const title = hasCountry ? s.label : s.host; // "MX · México" (país) o el host
-    const sub = hasCountry ? (s.https ? s.host : `${s.host} · http`) : (s.https ? "" : "http"); // la URL
     const leading = s.flag
       ? { type: "Image", key: "flag-" + s.i, url: `https://flagcdn.com/w40/${s.flag}.png`, w: 32, h: 24 }
       : { type: "Icon", name: "language" };
     return {
-      type: "ListTile", key: "srvrow-" + s.i, title, titleEn: title, selected: sel, leading,
-      ...(sub ? { subtitle: sub, subtitleEn: sub } : {}),
+      type: "ListTile", key: "srvrow-" + s.i, title: serverName("es", s.i), titleEn: serverName("en", s.i), selected: sel, leading,
       ...(sel ? { trailing: { type: "Icon", name: "check" } } : {}),
       onTap: { event: "srv.pick", arg: String(s.i) },
     };
@@ -736,7 +862,140 @@ function serverSheet(servers) {
   return { ...twin("setPick", "title"), body };
 }
 
+async function loadOnlyCat(tab, lang, id) {
+  const key = `${tab}:${lang}:${id}`;
+  if (onlyCat.has(key)) return;
+  const info = await cat.loadRailsInfo(tab === "movies" ? "vod" : "series", 1, 60, { lang, only: id });
+  onlyCat.set(key, { rails: railCards(info.rails.map((r) => ({ ...r, items: r.items.map(cat.withFicha) }))) });
+}
+
+// «Más para ver»: [the tile's name (either language), its tab, the server categories that match it, best first].
+const MORE = [
+  [/netflix/i, "series", [/netflix/i]],
+  [/hbo/i, "series", [/hbo/i]],
+  [/disney/i, "series", [/disney/i]],
+  [/apple/i, "series", [/apple/i]],
+  [/4k/i, "movies", [/4k|uhd/i]],
+  [/terror|horror/i, "movies", [/terror|horror/i]],
+  [/come/i, "movies", [/comedia|comedy/i]],
+  [/niñ|kid/i, "movies", [/infantil|niñ|kids/i, /familia|family/i, /animaci|animation/i]],
+  [/tod|^all/i, "movies", []],
+];
+
+// What opened a route, by the route it was on: on a TV, coming back puts the focus there (state.back, read by the views).
+const cameFrom = ({ state, route }, what) => ({ back: { ...state.back, [(route && route.name) || "main"]: what } });
+const indexOf = ({ arg, value }) => Number(arg ?? value);
+const pickState = (name) => (ev) => (indexOf(ev) >= 0 ? { state: { [name]: indexOf(ev) } } : null);
+const textState = (name) => ({ arg, value }) => ({ state: { [name]: String(arg ?? value) } });
+// «México, servidor 9»: the toasts name a server as the list does, never by its host.
+function serverName(lang, i) {
+  const s = cat.serverNow(i);
+  if (!s) return "";
+  const n = `${lang === "en" ? "server" : "servidor"} ${s.n}`;
+  return s.label ? `${s.label}, ${n}` : n[0].toUpperCase() + n.slice(1);
+}
+const goneToast = (lang) => ({ toast: { text: say("titleGone", lang), role: "warning" } });
+const stopsOf = async (route) => {
+  const key = cat.serverKey();
+  if (caminosKey !== key && (await loadCaminos())) caminosKey = key;
+  const c = caminoOf(routeId(route));
+  return c ? c.stops : null;
+};
+
 const events = {
+  tPick: pickState("tPick"),
+  tCard: pickState("tCard"),
+  tFight: pickState("tFight"),
+  tChannel: pickState("tChannel"),
+  tAnime: textState("tAnime"),
+  aTab: textState("aTab"),
+  // The winner stays and the next of the day's four takes the other side; after the last one, `win`.
+  tDuel({ arg, value, state }) {
+    const side = arg ?? value;
+    const t = readTorneo();
+    const cur = { ...TORNEO_STATE().tDuel, ...state.tDuel };
+    if (!t || (side !== "a" && side !== "b") || cur.win >= 0) return null;
+    const other = side === "a" ? "b" : "a";
+    return { state: { tDuel: cur.next < t.duelo.length ? { ...cur, [other]: cur.next, next: cur.next + 1 } : { ...cur, win: cur[side] } } };
+  },
+  tDuelAgain() { return { state: { tDuel: TORNEO_STATE().tDuel } }; },
+  tPath(ev) { const id = String(ev.arg ?? ev.value); return { route: { push: "path", params: { id } }, state: { cfail: null, ...cameFrom(ev, "tPath:" + id) } }; },
+  tAlbum(ev) { return { route: { push: "album" }, state: { cfail: null, ...cameFrom(ev, "tAlbum") } }; },
+  tServers(ev) { return { route: { push: "servers" }, state: cameFrom(ev, "tServers") }; },
+  // A pop-up menu, not a sheet: Kino closes it on the tap (an answer's sheet stays open over what the tap does).
+  tMenu() {
+    const items = menuSheet("home").children[0].items.map((t) => ({
+      label: t.title, labelEn: t.titleEn, icon: t.selected ? "check" : t.leading.icon, onTap: { event: t.onTap.event === "openServers" ? "tServers" : t.onTap.event, ...(t.onTap.arg ? { arg: t.onTap.arg } : {}) },
+    }));
+    return { menu: { title: "Vegeta TV", items } };
+  },
+  // The path's and the album's own timer: the routes, when the Home has not brought them yet.
+  async tCaminos({ state }) {
+    const key = cat.serverKey();
+    if (!readTorneo()) await refreshTorneo(); // a path can be the first screen of a new runtime, with nothing stored
+    const ok = !!readTorneo() && (await loadCaminos());
+    if (ok) caminosKey = key;
+    return { state: { cfail: ok ? null : true, ...bump(state) } };
+  },
+  tRetryCaminos({ state }) { return { state: { cfail: null, ...bump(state) } }; },
+  async cPlay(ev) {
+    const tmdb = indexOf(ev);
+    const stops = await stopsOf(ev.route);
+    if (!stops) return { state: bump(ev.state) };
+    const stop = stops.find((s) => s.tmdb === tmdb);
+    if (!stop) return goneToast(ev.lang);
+    const m = /^vod:(\d+)/.exec(stop.ref);
+    // The server may have dropped it since famili read its catalog: say so, with nothing left waiting to be marked.
+    if (m) {
+      let has = true;
+      try { has = await cat.activeHasVod(m[1]); } catch (_) { /* no answer: play, as before */ }
+      if (!has) return goneToast(ev.lang);
+    }
+    setPending(routeId(ev.route), tmdb);
+    // The new state draws «¿Ya la terminaste?» under the player: Kino asks for no new tree when it closes.
+    return { go: { play: { ref: stop.ref, kind: stop.kind, id: stop.id, title: stop.title } }, state: bump(ev.state) };
+  },
+  cYes(ev) {
+    const tmdb = indexOf(ev) || (pending() || {}).tmdb;
+    if (!tmdb) return null;
+    markSeen(tmdb);
+    clearPending();
+    return { state: bump(ev.state) };
+  },
+  cNo({ state }) { clearPending(); return { state: bump(state) }; },
+  // That stop becomes the current one: the ones before it are seen; it and the ones after, not.
+  async cJump(ev) {
+    const stops = (await stopsOf(ev.route)) || [];
+    const at = stops.findIndex((s) => s.tmdb === indexOf(ev));
+    if (at < 0) return null;
+    unmarkFrom(stops, stops[at].tmdb);
+    if (at > 0) markSeen(stops[at - 1].tmdb, stops);
+    clearPending();
+    return { state: bump(ev.state) };
+  },
+  async tMore({ arg, value, state, lang }) {
+    const name = String(arg ?? value);
+    const more = MORE.find(([re]) => re.test(name));
+    if (!more) return null;
+    const [, tab, wants] = more;
+    const content = wantedLang(state);
+    let id = null;
+    if (wants.length) {
+      const { cats } = await cat.homeRailPlan(tab === "movies" ? "vod" : "series", 500, content);
+      for (const re of wants) { const c = cats.find((x) => re.test(x.title)); if (c) { id = c.id; break; } }
+      if (id !== null) await loadOnlyCat(tab, content, id);
+    }
+    setStored(TAB_KEY, tab);
+    cacheKey = cat.serverKey();
+    return { state: { tab, cat: id, failed: null, ...bump(state) }, ...(wants.length && id === null ? { toast: { text: say("noCategory", lang), role: "warning" } } : {}) };
+  },
+  async "srv.next"({ state, lang }) {
+    const r = await cat.switchServer();
+    if (!r.changed) return { toast: { text: say("noOther", lang), role: "warning" } };
+    resetCaches();
+    cacheKey = cat.serverKey();
+    return { route: { pop: true }, state: { ...TORNEO_STATE(), cat: null, ...bump(state), failed: null }, toast: { text: say("switched", lang, { server: serverName(lang) }), role: "success" } };
+  },
   async open(ev) {
     const { route, state } = ev;
     if (route && route.name && route.name !== "main") return null;
@@ -746,12 +1005,12 @@ const events = {
     return tgOpen(answer, ev, { id: "vegeta-tv", allowWelcome: serverChosen() && tgPlainHome(ev) });
   },
   tgJoin(ev) { return tgHandle(ev); },
-  tab({ value, arg, state }) {
+  tab({ value, arg, state, device, caps }) {
     const tab = TAB_IDS.includes(value) ? value : TAB_IDS.includes(arg) ? arg : null;
     if (!tab) return null;
     setStored(TAB_KEY, tab);
     const failed = { ...(state.failed || {}) };
-    for (const u of unitsFor(tab, wantedLang(state))) delete failed[u];
+    for (const u of unitsFor(tab, wantedLang(state), torneoCapable(device, caps))) delete failed[u];
     return { state: { tab, ...bump(state), failed } };
   },
   lang({ value, state }) {
@@ -759,10 +1018,10 @@ const events = {
     setStored(LANG_KEY, value);
     return { state: { lang: value, cat: null, ...bump(state), failed: null } };
   },
-  retry({ state }) {
+  retry({ state, device, caps }) {
     const tab = tabOf(state);
     const lang = wantedLang(state);
-    for (const u of unitsFor(tab, lang)) {
+    for (const u of unitsFor(tab, lang, torneoCapable(device, caps))) {
       const key = memoKey(u);
       if (memo.has(key) && memo.get(key).partial) memo.delete(key);
     }
@@ -774,11 +1033,7 @@ const events = {
     const id = typeof arg === "string" ? arg : typeof value === "string" ? value : "";
     if (id === "" || id === "all") return { state: { cat: null, ...bump(state) } }; // "all" = Todas las categorías (el host no admite value vacío)
     const lang = wantedLang(state);
-    const key = `${tab}:${lang}:${id}`;
-    if (!onlyCat.has(key)) {
-      const info = await cat.loadRailsInfo(tab === "movies" ? "vod" : "series", 1, 60, { lang, only: id });
-      onlyCat.set(key, { rails: railCards(info.rails.map((r) => ({ ...r, items: r.items.map(cat.withFicha) }))) });
-    }
+    await loadOnlyCat(tab, lang, id);
     cacheKey = cat.serverKey();
     return { state: { cat: id, ...bump(state) } };
   },
@@ -792,9 +1047,10 @@ const events = {
     cacheKey = cat.serverKey();
     return { state: { ...bump(state) } };
   },
-  async tick({ state, device }) {
+  async tick({ state, device, caps }) {
     const tab = tabOf(state);
-    let unit = pendingUnit(state, tab, device);
+    const capable = torneoCapable(device, caps);
+    let unit = pendingUnit(state, tab, capable);
     if (!unit) return null;
     const failed = { ...(state.failed || {}) };
     const t0 = Date.now();
@@ -802,12 +1058,12 @@ const events = {
     // they fit in its 16 s (fitsFirstRun), so the first content paints right after the pick instead of after another
     // (stretched) wait.
     const until = serverChosen() ? 0 : t0 + FIRST_RUN_BUDGET_MS;
-    console.log("[dbg] tick start tab=" + tab + " wantedLang=" + wantedLang(state) + " storedLang=" + String(getStored(LANG_KEY)) + " unit=" + unit + " plan=[" + unitsFor(tab, wantedLang(state)).join(",") + "] feedLangs=[" + [...homeFeedData.keys()].join(",") + "] tried=[" + [...homeFeedTried].join(",") + "] server=" + cat.serverKey() + " healthReady=" + cat.healthReady());
+    console.log("[dbg] tick start tab=" + tab + " wantedLang=" + wantedLang(state) + " storedLang=" + String(getStored(LANG_KEY)) + " unit=" + unit + " plan=[" + unitsFor(tab, wantedLang(state), capable).join(",") + "] feedLangs=[" + [...homeFeedData.keys()].join(",") + "] tried=[" + [...homeFeedTried].join(",") + "] server=" + cat.serverKey() + " healthReady=" + cat.healthReady());
     for (;;) {
       const t1 = Date.now();
       try { await runUnit(unit, { until, lang: wantedLang(state) }); } catch (_) { failed[unit] = true; }
       console.log("[dbg] unit " + unit + " tab=" + tab + " " + (Date.now() - t1) + "ms" + (failed[unit] ? " FAILED" : ""));
-      const next = pendingUnit({ ...state, failed }, tab, device);
+      const next = pendingUnit({ ...state, failed }, tab, capable);
       if (!next || next === unit) break;
       if (until) { if (!fitsFirstRun(next, until)) break; }
       else if (unitCost(next) > CHEAP_MS || Date.now() - t0 + unitCost(next) > TICK_BUDGET_MS) break;
@@ -818,7 +1074,8 @@ const events = {
   },
   // Sesión larga: cada 30 min (browseView) vuelve a bajar el feed del Home por si el Action publicó uno nuevo. Nunca falla
   // la vista: si no hay feed nuevo o el servidor cambió, se queda con lo que ya mostraba.
-  async hrefresh({ state }) {
+  async hrefresh({ state, device, caps }) {
+    if (tabOf(state) === "home" && torneoCapable(device, caps) && readTorneo()) return (await refreshTorneo({ force: true })) ? { state: bump(state) } : null;
     const lang = wantedLang(state);
     if (!homeFeedData.has(lang)) return null;
     let feed = null;
@@ -914,7 +1171,7 @@ const events = {
   async "srv.switch"({ lang }) {
     const r = await cat.switchServer();
     const srv = await cat.serverStatus();
-    return { state: { srv, busy: false }, toast: { text: say(r.changed ? "switched" : "noOther", lang, { host: r.host }), role: r.changed ? "success" : "warning" } };
+    return { state: { srv, busy: false }, toast: { text: say(r.changed ? "switched" : "noOther", lang, { server: serverName(lang) }), role: r.changed ? "success" : "warning" } };
   },
   async "srv.refresh"({ lang }) {
     const r = await cat.refreshServers();
@@ -928,19 +1185,22 @@ const events = {
     return { state: { servers }, sheet: serverSheet(servers) };
   },
   // Elegido un servidor: fijar, recargar por debajo y re-dibujar el sheet con el ✓ en el elegido (NO cerrar el plugin).
-  async "srv.pick"({ arg, state, lang }) {
+  async "srv.pick"({ arg, state, lang, route }) {
     const r = await cat.selectServer(arg);
     if (r.ok) { resetCaches(); cacheKey = cat.serverKey(); }
+    const toast = { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang, { server: serverName(lang, r.ok ? r.index - 1 : arg) }), role: r.ok ? "success" : "error" };
+    // From the servers screen: no sheet, back to the Home with the new server.
+    if (route && route.name === "servers") return r.ok ? { route: { pop: true }, state: { ...TORNEO_STATE(), cat: null, ...bump(state), failed: null }, toast } : { toast };
     let servers;
     try { servers = await cat.serverList(); } catch (_) { servers = { current: -1, items: [] }; }
-    return { state: { ...bump(state), failed: null, servers }, sheet: serverSheet(servers), toast: { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang, { host: r.host || r.label || "" }), role: r.ok ? "success" : "error" } };
+    return { state: { ...(r.ok ? TORNEO_STATE() : {}), ...bump(state), failed: null, servers }, sheet: serverSheet(servers), toast };
   },
   // Elegido un servidor en el selector de la primera vez: lo fija, lo recuerda y manda al Home (que ya carga con ese servidor).
   // Si no respondió, se queda en el selector (con el aviso) para elegir otro.
   async "srv.first"({ arg, state, lang }) {
     const r = await cat.selectServer(arg);
     if (r.ok) { resetCaches(); cacheKey = cat.serverKey(); markServerChosen(); }
-    return { state: { ...bump(state), failed: null }, toast: { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang, { host: r.host || r.label || "" }), role: r.ok ? "success" : "error" } };
+    return { state: { ...bump(state), failed: null }, toast: { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang, { server: serverName(lang, r.ok ? r.index - 1 : arg) }), role: r.ok ? "success" : "error" } };
   },
   saved({ state }) { return { state: bump(state) }; },
 };

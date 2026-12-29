@@ -19,6 +19,23 @@ test("live first, today's next after, finished out; cached 10 min", async () => 
   assert.equal(k.requests.length, 1);
 });
 
+test("most important first: live, then league, then time", async () => {
+  const at = (id, league, hour, elapsed = null) => {
+    const m = item(id, elapsed === null ? "NS" : "1H", elapsed, league);
+    const d = new Date();
+    d.setHours(hour, 0, 0, 0);
+    m.fixture.date = d.toISOString();
+    return m;
+  };
+  const leagues = ["UEFA Champions League", "CONMEBOL Libertadores", "World Cup - Qualification", "La Liga", "Premier League",
+    "Liga BetPlay", "Liga MX", "Serie A", "Bundesliga", "Ligue 1", "Liga Portugal", "Brasileirao Serie A", "Liga Profesional Argentina", "Otra"];
+  const body = leagues.map((l, i) => at(10 + i, l, 12)).reverse();
+  body.push(at(1, "La Liga", 9), at(2, "Otra", 23, 10));
+  world({ response: body });
+  const { fetchMatches } = await fresh("football.js");
+  assert.deepEqual((await fetchMatches()).map((m) => m.id), ["2", "10", "11", "12", "1", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"]);
+});
+
 test("matchQuery: the league, else the home team", async () => {
   const { matchQuery } = await fresh("football.js");
   assert.equal(matchQuery({ league: "Premier", home: { name: "A" } }), "Premier");

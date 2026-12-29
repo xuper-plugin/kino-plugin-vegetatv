@@ -2,9 +2,11 @@
 
 Plugin de Kino: películas, series y TV en vivo en Vegeta TV. No pide usuario ni contraseña: las credenciales se obtienen solas desde el servicio, y el plugin cambia de servidor si uno falla.
 
-Requiere Kino 0.9.74 o posterior (usa `kino.catalog`).
+Requiere Kino 0.9.74 o posterior (usa `kino.catalog`). El Inicio nuevo pide pantalla completa (Kino 0.9.94 o posterior); ver un canal dentro del Inicio, Kino 0.9.95.
 
-- **Pantalla propia** (como Xuper): Home con slider y filas, pestañas Películas, Series y En vivo, buscador con historial y página de ajustes.
+- **Inicio "El torneo":** la portada con los estrenos para elegir, colecciones por tema, estudio, actor y saga, duelo del día, Top 10, anime, capítulos nuevos, un canal en vivo ahí mismo y los partidos de hoy. Todo sale de lo que **ese servidor** tiene: al cambiar de servidor se arma de nuevo.
+- **Caminos y álbum:** cada colección abre un camino con sus películas en orden de estreno; al volver de ver una, el plugin pregunta si la terminaste. El avance se guarda por película (id de TMDB), así que no se pierde al cambiar de servidor, y la carta de un camino completo queda dorada en el álbum.
+- **Más pantallas:** Películas, Series y En vivo, buscador con historial, cambio de servidor y ajustes. En un Kino sin pantalla completa, o si un servidor aún no tiene su Inicio armado, se ve el anterior (slider y filas).
 - **Búsqueda instantánea:** un índice de ≈ 46.000 títulos (películas y series) vive en el `kino.catalog` de Kino y se busca ahí, sin recorrer categorías en vivo. Si no está listo, o no hay resultados, se busca en vivo como siempre.
 - **Series:** ficha con temporadas y episodios.
 - **En vivo:** categorías, canales con logo y número, búsqueda de canales y guía de programación (cuando el servidor la publica).
@@ -17,6 +19,18 @@ Requiere Kino 0.9.74 o posterior (usa `kino.catalog`).
 - **Hosts declarados:** Kino solo deja HTTP con hosts declarados en el manifiesto, así que un workflow (`.github/workflows/hosts.yml`, `scripts/health-hosts.mjs`) mantiene `hosts`: conserva los declarados mientras el servicio los liste y agrega uno nuevo solo si respondió en esa corrida y el plugin lo usa (está entre sus 30 servidores); el tope de 50 nunca quita uno declarado. `hosts-state.json` solo guarda cuántas corridas lleva sin listarse un host declarado, así que una corrida con las mismas respuestas no cambia nada ni hace commit. **No sube la versión:** la firma del autor no cubre `hosts`, así que el job no necesita la llave. Las instalaciones nuevas reciben la lista al instante; las instaladas, con la próxima versión firmada (`npm run release`).
 - **Ojo con el job entre dos versiones:** si una corrida agrega hosts, la siguiente versión firmada le pide a CADA persona que apruebe esos hosts antes de actualizar (Kino retiene la actualización); `npm run release` se niega sin `--allow-new-hosts`. Por eso el workflow corre solo a mano (`workflow_dispatch`) hasta que salga la versión que lo trae; después se le puede devolver el `schedule` diario.
 - **Hosts:** el servicio de arranque va por HTTP (`insecureHttp`) y el video puede salir de otros hosts (`streamHosts: any`, aviso en rojo al instalar).
+
+## Cómo se arma el Inicio
+
+Tres veces al día `scripts/gen-torneo.mjs` entra a cada servidor, cruza su catálogo con TMDB y publica en la rama `torneo` (huérfana, un solo commit):
+
+- `torneo/<servidor>.v2.enc.json`: el Inicio, sellado y de 40 KB como mucho; `caminos/<servidor>.v2.enc.json`: las paradas de todas las colecciones, que se bajan después.
+- `servidores.json`: cuántas películas, series, canales y sagas completas tiene cada uno.
+- `img/`: los recortes inclinados y las tarjetas del dibujo, hechos con Chrome a partir de imágenes de TMDB. El nombre cambia solo si cambia la imagen.
+
+Una colección entra solo con películas que el servidor tiene, y una saga solo si está completa. Los tráileres no cuentan y las grabaciones de sala van al final. Lo que una corrida no pudo rehacer conserva lo anterior hasta 72 horas. El arte fijo (`art/`, `src/ui/torneoArt.js`) sale de `node scripts/render-torneo-art.mjs`.
+
+Las imágenes y los datos de títulos vienen de [TMDB](https://www.themoviedb.org/); este producto usa su API, pero no está avalado ni certificado por TMDB.
 
 ## Cómo funciona el índice
 
@@ -34,7 +48,7 @@ El catálogo admite 100.000 títulos; si se pasara, el plugin se queda con lo qu
 
 ## Estado
 
-0.3.11. Verificado con el ejecutor del kit contra el servicio real y la rama `data` publicada: inicio, búsqueda, episodios, categorías y canales en vivo, resolución de películas, episodios y canales, y el índice de extremo a extremo (descarga, volcado, búsqueda, apertura de un resultado). No probado en un aparato. La guía de programación está implementada pero sin verificar con datos reales, porque el servidor probado no tiene. El TMDB al vuelo se probó con un fixture del kit, no con la clave real de Kino.
+0.3.0: Inicio "El torneo", caminos y álbum, en celular y TV. Probado en un Redmi (Kino 1.1.2) y en Android TV (Kino 1.1.1) contra los servidores reales.
 
 ## Construir y probar
 

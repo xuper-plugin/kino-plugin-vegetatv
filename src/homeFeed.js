@@ -43,7 +43,7 @@ const canGunzip = () => { try { return typeof kino.crypto.gunzip === "function";
 
 // Abre el sobre sellado { v:1, iv:b64, data:b64 } con el secreto feedKey (AES-256-GCM). null si no abre. Nunca lanza.
 // { v:2, ... }: the plaintext is gzip, opened as bytes (base64) and inflated natively (kino.crypto.gunzip, apiVersion 13).
-function openBox(text) {
+export function openBox(text) {
   let box = null;
   try { box = JSON.parse(text); } catch (_) { return null; }
   if (!box || typeof box !== "object" || (box.v !== 1 && box.v !== 2) || typeof box.iv !== "string" || typeof box.data !== "string") return null;

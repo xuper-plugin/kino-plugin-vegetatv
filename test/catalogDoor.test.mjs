@@ -7,7 +7,7 @@ import { installKino, fresh } from "./helpers/fake-kino.mjs";
 
 test("the manifest provides the catalog door (apiVersion 35: in the manifest itself) and plugin.js exports proto_catalog_search", () => {
   const m = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url)));
-  assert.equal(m.enhancements, undefined, "apiVersion 35 needs no enhancements: Kino ignores one at or below it");
+  assert.deepEqual(m.enhancements, { 36: {} }, "the only block is the empty one that unlocks video (36): the door stays in the manifest itself");
   assert.ok(m.capabilities.includes("screen") && m.screen && m.settings.some((s) => s.key === "homeCountry"), "the screen and its settings are in the manifest");
   const p = m.provides;
   assert.deepEqual(Object.keys(p), ["catalog"]);

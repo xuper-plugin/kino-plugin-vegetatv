@@ -29,15 +29,18 @@ export const CLASSES = {
   cats: { match: (k) => k.startsWith("cats:"), budget: 60 * 1024 },
   hero: { match: (k) => k.startsWith("vinfo:"), budget: 30 * 1024 },
   hist: { match: (k) => k.startsWith("searchHist:"), budget: 10 * 1024 },
-  recent: { match: (k) => k.startsWith("recent:"), budget: 30 * 1024 },
+  recent: { match: (k) => k.startsWith("recent:"), budget: 30 * 1024, keep: true },
   idx: { match: (k) => k.startsWith("idx:"), budget: 6 * 1024 },
   tmdb: { match: (k) => k.startsWith("tmdb:"), budget: 24 * 1024 },
   // Snapshots de las pestañas (Inicio/Películas/Series/En vivo, una entrada por servidor+pestaña+idioma): pintan al instante al reabrir.
-  homeSnap: { match: (k) => k.startsWith("homeSnap:"), budget: 40 * 1024 },
+  homeSnap: { match: (k) => k.startsWith("homeSnap:"), budget: 24 * 1024 },
+  // El Inicio del torneo (una copia, del último servidor) y lo que la persona ya vio de las colecciones.
+  torneo: { match: (k) => k.startsWith("torneo:"), budget: 48 * 1024 },
+  vistas: { match: (k) => k.startsWith("vistas:"), budget: 12 * 1024, keep: true },
   football: { match: (k) => k === "football:v1", budget: 16 * 1024 },
   misc: { match: () => true, budget: 2 * 1024 },
 };
-const ORDER = ["servers", "prefs", "health", "panels", "acct", "live", "avail", "cats", "hero", "hist", "recent", "idx", "tmdb", "homeSnap", "football", "misc"];
+const ORDER = ["servers", "prefs", "health", "panels", "acct", "live", "avail", "cats", "hero", "hist", "recent", "idx", "tmdb", "homeSnap", "torneo", "vistas", "football", "misc"];
 const IDX = "_idx";
 const TOUCH_MS = 60 * 60 * 1000;
 const IDX_REFRESH_MS = 10 * 60 * 1000;

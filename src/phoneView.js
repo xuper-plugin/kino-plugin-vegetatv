@@ -64,7 +64,7 @@ const holder = (key, top, right, button) => ({ type: "Stack", key, w: PILL_H, h:
 const iconBtn = (key, icon, labelKey, onPressed) => ({ type: "IconButton", key, icon, ...twin(labelKey, "labelText"), ...twin(labelKey, "tooltip"), onPressed });
 
 /** The menu sheet the pill opens: the four tabs (the active one checked), the server picker and the settings. */
-function menuSheet(active) {
+export function menuSheet(active) {
   const close = [{ close: "menuSheet" }];
   const tile = (key, icon, title, onTap, here) => ({ type: "ListTile", key, leading: { type: "Icon", key: key + "-icon", name: icon }, ...title, onTap,
     ...(here ? { selected: true, trailing: { type: "Icon", key: key + "-here", name: "check" } } : {}) });

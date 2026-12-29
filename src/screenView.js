@@ -9,7 +9,7 @@ export const TAB_IDS = ["home", "movies", "series", "live"];
 const TAB_KEYS = { home: "tabHome", movies: "tabMovies", series: "tabSeries", live: "tabLive" };
 // The screen's timer while something loads: Kino's minimum (ScreenLimits). A tick keeps itself near a second (several
 // cheap units, or one heavy one), so the wait after it stays short (Kino stretches it to twice a slow tick's time).
-const POLL_MS = 1_000;
+export const POLL_MS = 1_000;
 const GRID_CAP = 60;
 const MAX_SLIDES = 6;
 const MAX_SLIDE_TEXT = 160;
@@ -142,7 +142,7 @@ function sportsSection(items) {
 }
 
 const active_ = (tab) => (TAB_IDS.includes(tab) ? tab : TAB_IDS[0]);
-const REFRESH_MS = 30 * 60 * 1000; // en una sesión larga, el Home del feed se vuelve a bajar cada 30 min
+export const REFRESH_MS = 30 * 60 * 1000; // en una sesión larga, el Home del feed se vuelve a bajar cada 30 min
 export function browseView({ tab, data, recent, country, sports = [], loading, failed, refresh = false, device = "phone", caps = [], insets }) {
   const tv = device === "tv";
   // A phone where Kino draws full screen (caps "immersive"): MegaVideo's frame, the hero edge to edge (src/phoneView.js).
@@ -255,6 +255,19 @@ const backBar = (tv, extra) => ({
   leading: barButton("back", "arrow_back", "back", "back"),
   ...extra,
 });
+
+// The path and the album while their routes come (timer `tCaminos`), when they did not, or when this server has no such path.
+export function caminoWaitView({ failed = false, missing = false, device = "phone" } = {}) {
+  const body = missing ? [{ type: "Text", key: "noPath", ...twin("noPath", "text"), color: "muted" }]
+    : failed ? [{ type: "MaterialBanner", key: "pathFailed", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "tRetryCaminos" } }]
+      : [{ type: "CircularProgressIndicator", key: "pathSpin" }];
+  return {
+    type: "Scaffold",
+    appBar: backBar(device === "tv", {}),
+    body: { type: "Column", key: "pathWait", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: body },
+    ...(failed || missing ? {} : { every: { ms: POLL_MS, event: "tCaminos" } }),
+  };
+}
 
 export function searchView({ query, status, items, enriching = false, partial = false, history = [], device = "phone" }) {
   const tv = device === "tv";

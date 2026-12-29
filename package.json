@@ -11,11 +11,12 @@
     "e2e": "node scripts/e2e-real.mjs",
     "check:quickjs": "node scripts/check-quickjs.mjs",
     "hosts": "node scripts/health-hosts.mjs",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "push": "node sdk/dev.mjs push . --build \"npm run build\""
   },
   "devDependencies": {
     "esbuild": "^0.21.0",
     "quickjs-emscripten": "^0.31.0"
   },
-  "version": "0.2.0"
+  "version": "0.3.0"
 }
