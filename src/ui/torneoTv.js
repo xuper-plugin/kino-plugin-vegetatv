@@ -14,6 +14,8 @@ import { filasTv, abre } from "./torneoFilas.js";
 const W = 960, H = 540, SIDE = 48, ROW_MAX = 12, BUDGET = 589; // screen.js suma después la fila escondida de fichas
 
 const cut = (s) => (s.length > 80 ? s.slice(0, 79) + "…" : s); // el tope de Kino para el tooltip
+// Las celdas van por posición (`tv-est-0`), no por título: Kino guarda el foco por la key, y cuando la lista cambia debajo
+// (llegan las filas del servidor o un archivo más nuevo) una key que desaparece lo manda a la barra.
 /** Pulsar deja primero el foco en la caja pulsada (u otra): al volver queda donde estaba. */
 const press = (key, action, focus = key) => ({ ui: [{ focus }], ...action });
 const titleGo = (c) => ({ go: { title: { ref: c.ref, kind: c.kind, id: c.id, title: c.title } } });
@@ -134,7 +136,7 @@ function hero(ctx, list, pick, animeKey, focusFirst) {
     ] },
     letter("L_PICK", ctx, "tv-pick", 48, 366, 28, H),
     ...inclined("tv-estrenos", 400, 118, H, list.map((e, i) => ({
-      key: "tv-est-" + e.id, name: e.title, url: e.thumb ? imgUrl(e.thumb) : e.poster,
+      key: "tv-est-" + i, name: e.title, url: e.thumb ? imgUrl(e.thumb) : e.poster,
       action: titleGo(e), data: estrenoData(ctx, e), autofocus: focusFirst && i === 0 })), list.every((e) => !e.thumb)),
   ] };
 }
@@ -143,8 +145,8 @@ function hero(ctx, list, pick, animeKey, focusFirst) {
  * Una carta. Kino solo pinta texto negro dentro de una caja dorada, así que la carta entera lo es y encima van, sueltos, el borde
  * negro, la cara (dorada o blanca), la foto y una Column con el nombre. Su medida sale de una imagen transparente y un separador.
  */
-function cartaNode(ctx, g, big) {
-  const key = "tv-carta-" + g.id;
+function cartaNode(ctx, g, i) {
+  const key = "tv-carta-" + i, big = i === 0;
   const { seen, total } = progressOf(g.ids.map((tmdb) => ({ tmdb })));
   const count = g.ref ? ["Ver la categoría", "See the category"] : seen ? [`Llevas ${seen} de ${total}`, `${seen} of ${total} watched`] : [`${total} películas`, `${total} movies`];
   const [W_, base, gap, ph] = big ? [212, 240, 32, 172] : [156, 200, 16, 136];
@@ -179,7 +181,7 @@ function collections(ctx, data) {
     letter("L_COLS", ctx, "tv-cols-l", 48, 23, 48, h),
     text("tv-cols-p", ...(data.filas ? ["Abre una carta y mira toda su categoría.", "Open a card to see its whole category."] : ["Abre una carta y sigue su camino de principio a fin.", "Open a card and follow its path from start to finish."]), place(360, 40, 560, 30, W, h), { style: "label" }),
     scrollRow("tv-cartas", 8, [
-      ...cartas.map((g, i) => cartaNode(ctx, g, i === 0)),
+      ...cartas.map((g, i) => cartaNode(ctx, g, i)),
       ...(data.filas ? [] : [{ type: "Stack", key: "tv-album", radius: "small", onTap: press("tv-album", { event: "tAlbum" }),
         focusData: focusData(ctx.en ? "The album" : "El álbum"), children: [
           { type: "Column", key: "tv-album-s", children: [pic(CLEAR, "156:200", { h: 200 }), { type: "Spacer", key: "tv-album-s2", h: 16 }] },
@@ -191,8 +193,8 @@ function collections(ctx, data) {
   ] : [];
   const faces = fighters.length ? [
     letter("L_FIGHT", ctx, "tv-fight", 48, y, 29, h),
-    ...inclined("tv-caras", y + 39, 123, h, fighters.map((p) => ({
-      key: "tv-pele-" + p.id, name: p.name, hint: true, url: p.faceV ? imgUrl(p.faceV) : CLEAR,
+    ...inclined("tv-caras", y + 39, 123, h, fighters.map((p, i) => ({
+      key: "tv-pele-" + i, name: p.name, hint: true, url: p.faceV ? imgUrl(p.faceV) : CLEAR,
       action: { event: "tPath", arg: String(p.id) }, data: focusData(p.name, `${p.total || p.ids.length} películas`, `${p.total || p.ids.length} movies`),
     }))),
   ] : [];
@@ -246,7 +248,7 @@ function seenCard(c) {
 }
 
 function topCard(c, i) {
-  const key = "tv-top-" + c.id;
+  const key = "tv-top-" + i;
   const digits = String(i + 1).split("");
   return poster(key, c, c.poster, "2:3", [
     { type: "Row", key: key + "-n", background: "onPrimary", radius: "small", padding: { x: 8 }, positioned: { left: 0, bottom: 0 },
@@ -255,8 +257,8 @@ function topCard(c, i) {
 }
 
 /** La tarjeta ya viene dibujada de famili; sin ella, la foto y el nombre. */
-function sagaCard(ctx, g) {
-  const key = "tv-saga-" + g.id;
+function sagaCard(ctx, g, i) {
+  const key = "tv-saga-" + i;
   const card = g.card?.[lang(ctx)];
   const photo = pic(card || g.img ? imgUrl(card || g.img) : CLEAR, "128:150", { key: key + "-i", h: 160, radius: "medium", alt: g.title, altEn: g.titleEn });
   return { type: "Stack", key, radius: "medium", background: "surface", onTap: press(key, { event: "tPath", arg: String(g.id) }),
@@ -264,8 +266,8 @@ function sagaCard(ctx, g) {
     children: card ? [photo] : [photo, txt(g.title, g.titleEn, { key: key + "-t", style: "caption", bold: true, maxLines: 2, positioned: { left: 8, right: 8, bottom: 6 } })] };
 }
 
-function epCard(c) {
-  const key = "tv-ep-" + c.id;
+function epCard(c, i) {
+  const key = "tv-ep-" + i;
   return wide(key, titleGo(c), ofCard(c, c.ep ? [c.ep, enEp(c.ep)] : undefined), c.backdrop || c.poster, [[c.title, c.title]], c.ep ? [
     { type: "Row", key: key + "-g", background: "primary", radius: "small", padding: { x: 8 }, positioned: { left: 8, top: 8 },
       children: [txt(c.ep, enEp(c.ep), { key: key + "-gt", style: "caption", bold: true, maxLines: 1 })] },
@@ -273,8 +275,8 @@ function epCard(c) {
 }
 
 /** El canal sobre su color de marca, con el nombre grande abajo. */
-function channelCard(c) {
-  const key = "tv-ch-" + c.id;
+function channelCard(c, i) {
+  const key = "tv-ch-" + i;
   return { type: "Stack", key, radius: "medium", onTap: press(key, { go: { play: { ref: c.ref, kind: "live", id: c.id, title: c.title } } }),
     focusData: focusData(c.title, "En vivo", "Live"), children: [
       pic(channelColor(c.title), "214:120", { key: key + "-i", h: 120, radius: "medium" }),
@@ -307,14 +309,14 @@ export function torneoTv(ctx, data, state = {}) {
   const pick = list[state.tPick] ? state.tPick : 0;
   const rowsOf = (data, per) => {
     const anime = data.anime ? uniq([...data.anime.items, ...(data.anime.tipos || []).flatMap((t) => t.items)]) : [];
-    const animeCells = anime.map((c) => poster("tv-anime-" + c.id, c, c.poster));
+    const animeCells = anime.map((c, i) => poster("tv-anime-" + i, c, c.poster));
     const channels = data.canales.slice(0, 8).map(channelCard);
     const matches = uniq(ctx.matches || []).map(matchCard);
     return [
       ...row(ctx, "seen", "L_KEEP", "", "", uniq(ctx.recent || []).slice(0, 5).map(seenCard)),
       ...row(ctx, "top", "L_TOP", "", "", data.top10.map(topCard)),
       ...(data.filas ? filasTv(data, per) : []),
-      ...row(ctx, "saga", "L_STORY", "", "", uniq(data.sagas).map((g) => sagaCard(ctx, g))),
+      ...row(ctx, "saga", "L_STORY", "", "", uniq(data.sagas).map((g, i) => sagaCard(ctx, g, i))),
       ...row(ctx, "anime", "L_ANIME", "", "", animeCells),
       ...row(ctx, "ep", "L_EP", "", "", uniq(data.caps).slice(0, 8).map(epCard)),
       ...row(ctx, "live", "L_LIVE", "", "", [...channels, ...matches].slice(0, data.filas ? channels.length + 6 : ROW_MAX)),
@@ -331,7 +333,7 @@ export function torneoTv(ctx, data, state = {}) {
       art("SHADE_TV", "es", { key: "tv-shade", positioned: place(0, 0, W, 424, W, H) }),
     ] : []),
     { type: "SingleChildScrollView", key: "tv-page", positioned: FILL, children: [
-      hero(ctx, list, pick, rows.slice(0, n).some((r) => r.key === "tv-row-anime") ? "tv-anime-" + data.anime.items[0].id : null, true),
+      hero(ctx, list, pick, rows.slice(0, n).some((r) => r.key === "tv-row-anime") ? "tv-anime-0" : null, true),
       ...(cols ? [cols] : []),
       ...rows.slice(0, n),
     ] },

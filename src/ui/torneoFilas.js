@@ -25,11 +25,15 @@ export const masPartidos = (matches) => (matches || []).slice(3, 6).map((m) => (
 }));
 
 /** [per]: cuántos títulos muestra cada categoría; el resto está tras su «Ver más». */
-export const filasTv = (data, per = Infinity) => [...chips(data).map((c) => ({ ...c, padding: { x: 48 } })), ...data.filas.map((f) => {
-  const key = "tvRail-" + f.id.replace(/[^A-Za-z0-9_-]/g, "-");
+// Filas y tarjetas van por posición, no por categoría ni título (ver torneoTv.js: el foco no se pierde si la lista cambia).
+export const filasTv = (data, per = Infinity) => [...chips(data).map((c) => ({ ...c, padding: { x: 48 } })), ...data.filas.map((f, i) => {
+  const key = "tvRail-fila-" + i;
   const row = rowNode(key, { text: f.title, textEn: f.titleEn, padding: { start: 48 } }, (f.ref ? f.items.slice(0, per) : f.items).map(cardOf), tvFocusData, { more: f.ref ? moreCard(key, f) : null });
+  if (!row) return row;
+  const [title, scroll] = row.children;
+  const cards = scroll.children.map((n, j) => (n.key === key + "-more" ? n : { ...n, key: key + "-" + j }));
   // Las tarjetas empiezan donde su título, con el mismo margen al final.
-  return row && { ...row, children: [row.children[0], { ...row.children[1], padding: { start: 48, end: 48 } }] };
+  return { ...row, children: [title, { ...scroll, children: cards, padding: { start: 48, end: 48 } }] };
 }).filter(Boolean)];
 
 /** Lo que una carta abre: la página de su categoría si la carta es de una categoría, si no su camino. */

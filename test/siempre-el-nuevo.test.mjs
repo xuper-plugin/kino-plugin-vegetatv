@@ -40,7 +40,7 @@ function world({ file = 404, down = false, chosen = true, storage = {}, rows = 2
     const u = new URL(url);
     if (u.hostname === "raw.githubusercontent.com") {
       const m = /\/torneo\/torneo\/([^/.]+)\.v2\.enc\.json$/.exec(u.pathname);
-      if (feed && url.includes("/data/home/")) return res(200, sealV2({ v: 1, serverKey: u.pathname.split("/").at(-1).split(".")[0], at: Date.now() - H, lang: "es", langs: ["es"], slides: [], rows: feed }));
+      if (feed && url.includes("/data/home/")) return res(200, sealV2({ v: 1, serverKey: u.pathname.split("/").at(-1).split(".")[0], at: Date.now() - H, lang: "es", langs: ["es"], slides: [], rows: net.feed || feed }));
       if (!m) return res(404);
       if (net.file === 404) return res(404);
       if (net.file === "bad") return res(200, "no abre");
@@ -200,8 +200,10 @@ test("la página de filas más llena: países, recientes y partidos, todo dentro
     design(v, dev, "llena " + dev.device);
     const k = keys(v);
     console.log("filas, caso cargado", dev.device, countNodes(v), "nodos");
-    const want = dev.device === "tv" ? [...["recent", "country"].map((r) => "tvRail-fila-" + r), "tv-row-live", "tv-row-more", "tv-row-seen", "tv-match-6"]
+    const want = dev.device === "tv" ? ["tv-row-live", "tv-row-more", "tv-row-seen", "tv-match-6"]
       : ["fila-recent", "fila-country", "keep", "live-frame", "match-more-6", "more-frame"];
+    // Las filas de la TV van por posición: las dos que la portada no alcanza se reconocen por su letrero.
+    if (dev.device === "tv") for (const t of ["Más para seguir viendo", "Canales de tu país"]) assert.ok(all(v, (n) => /^tvRail-fila-\d+-title$/.test(n.key || "") && n.text === t).length, t);
     for (const key of want) assert.ok(k.has(key), `${dev.device}: falta ${key} en ${[...k].filter((x) => /match|fila|tv-row/.test(x))}`);
   }
 });
@@ -362,4 +364,53 @@ test("las filas dan los datos del torneo: solo lo que se puede llenar", () => {
   const extra = filasTorneo({ key: "k", rails, recent: items("vod", 12, 100), country: items("vod", 12, 200).map((c) => ({ ...c, kind: "live" })) });
   assert.deepEqual([extra.filas[0], extra.filas.at(-1)].map((f) => [f.id, f.items.length]), [["fila-recent", 7], ["fila-country", 12]]);
   assert.equal(extra.canales.length, 12);
+});
+
+// Kino guarda el foco por la key: si la lista cambia debajo y la key enfocada desaparece, el foco salta a la barra. Las
+// celdas de la TV van por posición. (Lo visto y los partidos no salen de las filas: siguen por su id.)
+const stopKeys = (v) => all(v, (n) => !!n.onTap && typeof n.key === "string" && !/^tv-(seen|match)-/.test(n.key)).map((n) => n.key)
+  .concat(all(v, (n) => n.type === "titleCard").map((n) => n.key));
+const rails = (tag, base) => [1, 2, 3].map((r) => ({ id: `vod-${base + r}`, title: `${tag} ${r}`, ref: `vod:${base + r}`,
+  items: Array.from({ length: 12 }, (_, i) => ({ id: `vod-${base + r * 100 + i}`, ref: `vod:${base + r * 100 + i}:mp4`, title: `${tag} ${r}-${i}`, kind: "movie", poster: poster(i), rating: 7 })) }));
+const byKey = (v, key) => all(v, (n) => n.key === key)[0];
+
+/** La portada, su ficha al enfocar, el título grande y «Ver ahora» dicen lo mismo que la primera celda. */
+function agree(v, tag) {
+  const { title } = byKey(v, "tv-estrenos").children[0].focusData;
+  assert.ok(title.startsWith(tag), title + " no es de " + tag);
+  assert.equal(byKey(v, "tv-title").text, title);
+  assert.equal(byKey(v, "tv-watch").onTap.go.play.title, title);
+}
+
+test("TV, página de filas: al llegar las del servidor cambian los títulos y cada caja enfocable sigue ahí", async () => {
+  const w = world({ feed: rails("El niño", 0) });
+  await (await open(w)).settle(TVDEV);
+  w.net.feed = rails("Ebenezer", 5000);
+  const p = await open(w);
+  const before = await p.view(TVDEV);
+  agree(before, "El niño "); // lo guardado, al instante
+  const after = await p.settle(TVDEV);
+  agree(after, "Ebenezer ");
+  const now = new Set(stopKeys(after));
+  assert.ok(stopKeys(before).length > 40);
+  assert.deepEqual(stopKeys(before).filter((k) => !now.has(k)), []);
+});
+
+test("TV, página con archivo: al llegar uno más nuevo, cada caja enfocable sigue ahí", async () => {
+  const group = (n) => ({ id: "g" + n, title: "Grupo " + n, name: "P" + n, ids: [n] });
+  const list = (base) => Array.from({ length: 10 }, (_, i) => card(base + i));
+  let base = 100;
+  const w = world({ file: "ok", content: (k) => torneo(k, { at: Date.now() - H + base, estrenos: list(base), top10: list(base + 20), caps: list(base + 40),
+    cartas: [0, 1, 2].map((i) => group(base + i)), sagas: [0, 1, 2].map((i) => group(base + 10 + i)), peleadores: Array.from({ length: 6 }, (_, i) => group(base + 30 + i)),
+    anime: { page: { es: "a", en: "a" }, items: list(base + 60).slice(0, 4), tipos: [] }, canales: list(base + 80).map((c) => ({ ...c, id: "ch" + c.id })) }) });
+  const p = await open(w);
+  const before = await p.settle(TVDEV);
+  agree(before, "Peli 1");
+  base = 500;
+  await p.ev("hrefresh", TVDEV);
+  const after = await p.settle(TVDEV);
+  agree(after, "Peli 5");
+  const now = new Set(stopKeys(after));
+  for (const row of ["tv-est-", "tv-carta-", "tv-pele-", "tv-top-", "tv-anime-", "tv-saga-", "tv-ep-", "tv-ch-"]) assert.ok(stopKeys(before).some((k) => k.startsWith(row)), row);
+  assert.deepEqual(stopKeys(before).filter((k) => !now.has(k)), []);
 });

@@ -52,7 +52,7 @@ test("con el fixture lleno", () => {
   check(t);
   assert.equal(t.type, "Scaffold");
   assert.equal(t.immersive, true);
-  assert.equal(all(t, (n) => n.autofocus)[0].key, "tv-est-" + full.estrenos[0].id);
+  assert.equal(all(t, (n) => n.autofocus)[0].key, "tv-est-0");
   assert.deepEqual(all(t, (n) => n.focusSlot).map((n) => n.focusSlot).sort(), ["backdrop", "subtitle", "title"]);
   assert.equal(all(t, (n) => n.focusSlot === "subtitle")[0].text, "Nota 8.4, n.º 4 hoy, 2 h 25");
   assert.equal(byKey(t, "tv-estrenos").type, "Row");
@@ -61,7 +61,7 @@ test("con el fixture lleno", () => {
   for (const n of byKey(t, "tv-estrenos").children) assert.ok(n.focusData.backdrop && n.focusData.subtitle);
   assert.equal(byKey(t, "tv-watch").onTap.go.play.ref, full.estrenos[0].ref);
   assert.equal(byKey(t, "tv-nav-server").onTap.event, "tServers");
-  assert.equal(byKey(t, "tv-carta-peleas").onTap.arg, "peleas");
+  assert.equal(byKey(t, "tv-carta-0").onTap.arg, "peleas");
   assert.equal(byKey(t, "tv-album").onTap.event, "tAlbum");
   assert.equal(byKey(t, "tv-more-5").onTap.event, "tMore");
   assert.equal(byKey(t, "tv-more-5").onTap.arg, "Terror");
@@ -71,12 +71,12 @@ test("con el fixture lleno", () => {
   assert.equal(all(t, (n) => n.tooltip).length, 10);
   assert.equal(byKey(t, "tv-row-anime-strip").children.length, 9);
   // texto negro: la carta entera es una caja dorada y el nombre va en una Column sobre su cara
-  for (const k of ["tv-carta-peleas", "tv-carta-robos"]) assert.equal(byKey(t, k).background, "primary");
-  assert.deepEqual(byKey(t, "tv-carta-peleas-c").children.map((n) => n.key), ["tv-carta-peleas-t", "tv-carta-peleas-s3"]);
+  for (const k of ["tv-carta-0", "tv-carta-1"]) assert.equal(byKey(t, k).background, "primary");
+  assert.deepEqual(byKey(t, "tv-carta-0-c").children.map((n) => n.key), ["tv-carta-0-t", "tv-carta-0-s3"]);
   // la primera carta, grande; las demás, blancas
-  assert.ok(byKey(t, "tv-carta-peleas-g"));
-  assert.equal(byKey(t, "tv-carta-peleas-w"), undefined);
-  assert.ok(byKey(t, "tv-carta-robos-w"));
+  assert.ok(byKey(t, "tv-carta-0-g"));
+  assert.equal(byKey(t, "tv-carta-0-w"), undefined);
+  assert.ok(byKey(t, "tv-carta-1-w"));
   assert.equal(all(t, (n) => n.focusSlot === "logo").length, 0);
 });
 
