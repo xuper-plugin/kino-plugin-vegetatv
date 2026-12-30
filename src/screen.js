@@ -178,6 +178,7 @@ const slimRail = (r, per) => ({ id: r.id, title: r.title, ref: r.ref, items: (r.
 // same feed and wrote its three snapshots, six rewrites of the whole store).
 function writeTabSnap(tab, lang, slides, rails) {
   try {
+    if (movedServer()) return; // lo que se traía era del anterior: no se guarda bajo el nuevo
     if (!rails || !rails.length) return;
     // Se recorta hasta caber: menos ítems por fila y, si hace falta, menos filas. Tarjetas slim (lo que una fila necesita).
     for (const maxRails of [rails.length, 10, 8, 6, 4, 3]) {
@@ -204,6 +205,9 @@ function writeHomeSnap(lang) {
   writeTabSnap("home", lang, homeSlides.get(lang) || [], rails);
 }
 const readHomeSnap = (lang) => readSnap("home", lang);
+
+// El catálogo cambió de cuenta a media petición (conmutación): lo cargado en memoria es todavía de la anterior.
+const movedServer = () => !!cacheKey && cat.serverKey() !== cacheKey;
 
 function syncServer() {
   const key = cat.serverKey();
@@ -633,8 +637,6 @@ const LATER = { every: { ms: RETRY_MS, event: "hrefresh" } };
 // Los datos del torneo armados con las filas cargadas (src/torneoFilas.js), o null mientras no hay ninguna.
 // Mientras la página siga abierta, lo que ya dibujó no cambia: lo que llega después solo llena huecos (keepShown).
 function rowsData(lang, state) {
-  // Kino dibuja antes de mandar `open`: lo de una apertura anterior se suelta aquí.
-  if (drawn?.opened && !state.drawn) drawn = null;
   const id = cat.serverKey() + "|" + lang;
   const kept = drawn?.id === id ? drawn : null;
   const seed = kept ? kept.seed : newHomeSeed();
@@ -781,6 +783,9 @@ export async function screen(ctx) {
   const name = c.route && SCREEN_ROUTES.includes(c.route.name) ? c.route.name : "main";
   try {
     syncServer();
+    // Kino dibuja antes de mandar `open`, y cada apertura empieza con el estado vacío: la página de filas de la anterior se
+    // suelta aquí, sea cual sea la pestaña en la que se reabre.
+    if (name === "main" && drawn?.opened && !state.drawn) drawn = null;
     if (name === "search") {
       const query = typeof state.sq === "string" ? state.sq : "";
       const items = found && found.q === query ? found.items : null;
@@ -1125,14 +1130,16 @@ const events = {
       const t1 = Date.now();
       try { await runUnit(unit, { until, lang: wantedLang(state) }); } catch (_) { failed[unit] = true; }
       console.log("[dbg] unit " + unit + " tab=" + tab + " " + (Date.now() - t1) + "ms" + (failed[unit] ? " FAILED" : ""));
+      if (movedServer()) break; // lo que queda por traer es del nuevo: en el siguiente tick, con las cajas vacías
       const next = pendingUnit({ ...state, failed }, tab);
       if (!next || next === unit) break;
       if (until) { if (!fitsFirstRun(next, until)) break; }
       else if (unitCost(next) > CHEAP_MS || Date.now() - t0 + unitCost(next) > TICK_BUDGET_MS) break;
       unit = next;
     }
-    cacheKey = cat.serverKey();
-    return { state: { ...bump(state), failed } };
+    const moved = movedServer();
+    syncServer(); // si cambió, suelta todo lo del anterior (también lo que esta misma unidad acabó de traer)
+    return { state: { ...bump(state), failed: moved ? null : failed } };
   },
   // Sesión larga: cada 30 min vuelve a pedir el archivo del Inicio (y el feed, si el Inicio sale de él) por si hay uno nuevo.
   // Nunca falla la vista: sin nada nuevo se queda con lo que ya mostraba. Sin nada en pantalla, se intenta todo de nuevo.

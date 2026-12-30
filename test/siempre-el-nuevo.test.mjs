@@ -40,7 +40,7 @@ function world({ file = 404, down = false, chosen = true, storage = {}, rows = 2
     const u = new URL(url);
     if (u.hostname === "raw.githubusercontent.com") {
       const m = /\/torneo\/torneo\/([^/.]+)\.v2\.enc\.json$/.exec(u.pathname);
-      if (feed && url.includes("/data/home/")) return res(200, sealV2({ v: 1, serverKey: u.pathname.split("/").at(-1).split(".")[0], at: Date.now() - H, lang: "es", langs: ["es"], slides: [], rows: net.feed || feed }));
+      if (feed && url.includes("/data/home/")) return res(200, sealV2({ v: 1, serverKey: u.pathname.split("/").at(-1).split(".")[0], at: Date.now() - H, lang: "es", langs: ["es"], slides: [], rows: typeof net.feed === "function" ? net.feed(u.pathname.split("/").at(-1).split(".")[0]) : net.feed || feed }));
       if (!m) return res(404);
       if (net.file === 404) return res(404);
       if (net.file === "bad") return res(200, "no abre");
@@ -49,6 +49,7 @@ function world({ file = 404, down = false, chosen = true, storage = {}, rows = 2
     if (full && url.includes("football")) return res(200, { response: Array.from({ length: 6 }, (_, i) => ({ fixture: { id: i + 1, date: new Date().toISOString(), status: { short: "1H", elapsed: 10 } }, teams: { home: { name: "Local " + i }, away: { name: "Visita " + i } }, goals: {}, league: { name: "Liga " + i } })) });
     if (!/\.example$/.test(u.hostname)) return res(404);
     const a = param(url, "action"), h = u.hostname[0];
+    if (net.dead === h) return res(403, "no");
     if (!a) return res(200, { user_info: { auth: 1 } });
     if (a === "get_vod_categories" || a === "get_series_categories") {
       const n = a.startsWith("get_vod") ? 7 : CATS - 7;
@@ -518,3 +519,66 @@ for (const dev of [PHONE, TVDEV]) {
     assert.deepEqual(a.puesto, b.puesto, "Top 10");
   });
 }
+
+// Volver a abrir en otra pestaña y pasar a Inicio: la página de la apertura anterior no vuelve.
+for (const dev of [PHONE, TVDEV]) {
+  test(`${dev.device}: reabrir en Películas y pasar a Inicio empieza de nuevo`, async () => {
+    const w = world({ feed: rails("Antes", 0) });
+    const p = await open(w);
+    await p.ev("open", dev);
+    await p.settle(dev);
+    await p.ev("tab", dev, { value: "movies" });
+    w.net.feed = rails("Nueva", 5000);
+    await p.reopen();
+    await p.view(dev);
+    await p.ev("open", dev);
+    await p.ev("hrefresh", dev);
+    await p.ev("tab", dev, { value: "home" });
+    await p.ev("hrefresh", dev);
+    const x = visto(await p.settle(dev), dev);
+    assert.ok(x.estrenos.every((t) => t.startsWith("Nueva")), x.estrenos[0]);
+  });
+
+  // La cuenta A contesta 403 en el tick de los recientes y el índice pasa a B: nada de A queda en pantalla ni bajo la llave de B.
+  test(`${dev.device}: cambio de servidor dentro de un tick, todo lo de la pantalla es del nuevo`, async () => {
+    const w = world({ feed: rails("DelA", 0) });
+    w.net.feed = (key) => (key === w.B ? rails("DelB", 5000) : rails("DelA", 0));
+    w.kino.storage.set("recent:v1", JSON.stringify([{ id: "77", srv: w.A, ext: "mp4" }]));
+    w.net.dead = "a";
+    const p = await open(w);
+    await p.view(dev);
+    await p.ev("open", dev);
+    const x = visto(await p.settle(dev), dev);
+    assert.equal(JSON.parse(w.kino.storage.get("srvs")).idx, 1, "pasó a B");
+    for (const [k, l] of Object.entries(x)) assert.ok(l.every((t) => t.includes("DelB")), k + " " + l[0]);
+    assert.equal(x.estrenos.length, 10);
+  });
+
+  // Lo mismo a mitad de las filas del catálogo: las de A no se guardan como copia de B.
+  test(`${dev.device}: cambio de servidor entre filas del catálogo, la copia de B no lleva filas de A`, async () => {
+    const w = world();
+    const p = await open(w);
+    for (let i = 0; i < 10 && !JSON.stringify(await p.view(dev)).includes("a Peli"); i++) await p.ev("tick", dev);
+    w.net.dead = "a";
+    const json = JSON.stringify(await p.settle(dev));
+    assert.equal(JSON.parse(w.kino.storage.get("srvs")).idx, 1, "pasó a B");
+    assert.ok(json.includes("b Peli") && !json.includes("a Peli"), "en pantalla");
+    const copias = w.kino.storage.keys().filter((k) => k.startsWith("homeSnap:") && k.includes(w.B)).map((k) => w.kino.storage.get(k)).join("");
+    assert.ok(!copias.includes("a Peli") && !copias.includes("a Serie"), "en la copia");
+  });
+}
+
+// El Top 10 llega tarde (la copia guardada no trae notas): se pone arriba y lo que se podía enfocar sigue ahí.
+test("tv: cuando llega el Top 10 cada caja enfocable de las filas sigue ahí", async () => {
+  const many = (tag) => Array.from({ length: 11 }, (_, r) => ({ ...rails(tag, 0)[0], id: `vod-${r + 1}`, ref: `vod:${r + 1}`, title: `${tag} ${r + 1}`,
+    items: Array.from({ length: 20 }, (_, i) => ({ id: `vod-${(r + 1) * 100 + i}`, ref: `vod:${(r + 1) * 100 + i}:mp4`, title: `${tag} ${r + 1}-${i}`, kind: "movie", poster: poster(i), rating: 7 })) }));
+  const w = world({ feed: many("Fila"), full: true });
+  await (await open(w)).settle(TVDEV);
+  const p = await open(w);
+  const antes = await con(0.5, () => p.view(TVDEV));
+  await p.ev("open", TVDEV);
+  const despues = await p.settle(TVDEV);
+  assert.ok(!keys(antes).has("tv-row-top") && keys(despues).has("tv-row-top"), "el Top 10 llegó después");
+  const now = new Set(stopKeys(despues));
+  assert.deepEqual(stopKeys(antes).filter((k) => !now.has(k)), []);
+});
