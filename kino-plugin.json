@@ -86,6 +86,26 @@
     {
       "host": "ap20.fun",
       "insecureHttp": true
+    },
+    {
+      "host": "www.cualquieranombre.xyz",
+      "insecureHttp": true
+    },
+    {
+      "host": "cloudtvserviceplatinum.site",
+      "insecureHttp": true
+    },
+    {
+      "host": "cinetvgo.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "rpbjgudz.megavip.cc",
+      "insecureHttp": true
+    },
+    {
+      "host": "cord-cutter.net",
+      "insecureHttp": true
     }
   ],
   "fetchHosts": "any",
