@@ -917,6 +917,7 @@ async function loadOnlyCat(tab, lang, id) {
   const key = `${tab}:${lang}:${id}`;
   if (onlyCat.has(key)) return;
   const info = await cat.loadRailsInfo(tab === "movies" ? "vod" : "series", 1, 60, { lang, only: id });
+  syncServer(); // si la cuenta cambió, primero se suelta lo del anterior: esto ya es de la nueva
   onlyCat.set(key, { rails: railCards(info.rails.map((r) => ({ ...r, items: r.items.map(cat.withFicha) }))) });
 }
 
@@ -1042,7 +1043,6 @@ const events = {
       if (id !== null) await loadOnlyCat(tab, content, id);
     }
     setStored(TAB_KEY, tab);
-    cacheKey = cat.serverKey();
     return { state: { tab, cat: id, failed: null, ...bump(state) }, ...(wants.length && id === null ? { toast: { text: say("noCategory", lang), role: "warning" } } : {}) };
   },
   async "srv.next"({ state, lang }) {
@@ -1102,7 +1102,6 @@ const events = {
     if (id === "" || id === "all") return { state: { cat: null, ...bump(state) } }; // "all" = Todas las categorías (el host no admite value vacío)
     const lang = wantedLang(state);
     await loadOnlyCat(tab, lang, id);
-    cacheKey = cat.serverKey();
     return { state: { cat: id, ...bump(state) } };
   },
   async more({ state }) {
@@ -1112,7 +1111,6 @@ const events = {
     const m = memo.get(`${tab}:${lang}`);
     if (!m || !m.hasMore) return null;
     await loadVodTab(tab, lang, { offset: m.next });
-    cacheKey = cat.serverKey();
     return { state: { ...bump(state) } };
   },
   async tick({ state }) {
@@ -1188,9 +1186,9 @@ const events = {
     try {
       const out = await cat.searchDetailed({ q }, { budgetMs: 14000 });
       const raw = out.items.slice(0, 60);
+      syncServer();
       found = { q, raw, enr: 20, items: raw.map(cardOf), partial: out.partial }; // los 20 primeros ya pasaron por TMDB; el resto va por tandas (senrich)
       rememberFound(found.items);
-      cacheKey = cat.serverKey();
       return { state: { sstate: "done" } };
     } catch (_) {
       return { state: { sstate: "fail" } };
@@ -1208,13 +1206,16 @@ const events = {
       if (!(liveFound && liveFound.q === lq)) {
         let out;
         try { out = await cat.liveSearchDetailed({ query: lq }, { budgetMs: 14000 }); } catch (_) { return { state: { lfail: true } }; }
+        syncServer();
         liveFound = { q: lq, items: cardsOf(out.items.map(channelCard)), partial: out.partial };
       }
       return { state: { lq } };
     }
     if (!liveCats) {
-      try { liveCats = await cat.liveCategories(); } catch (_) { return { state: { lfail: true } }; }
-      cacheKey = cat.serverKey();
+      let cats;
+      try { cats = await cat.liveCategories(); } catch (_) { return { state: { lfail: true } }; }
+      syncServer();
+      liveCats = cats;
       return { state: { lcat: typeof state.lcat === "string" ? state.lcat : null } };
     }
     const cur = typeof state.lcat === "string" ? state.lcat : liveCats[0] ? liveCats[0].id : null;
@@ -1222,6 +1223,7 @@ const events = {
     if (!liveChans.has(cur)) {
       let page;
       try { page = await cat.liveChannels({ categoryId: cur }); } catch (_) { return { state: { lfail: true } }; }
+      syncServer();
       liveChans.set(cur, cardsOf(page.items.map(channelCard)));
     }
     return { state: { lcat: cur } };

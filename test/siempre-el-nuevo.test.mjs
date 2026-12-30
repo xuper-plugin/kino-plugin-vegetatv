@@ -56,8 +56,8 @@ function world({ file = 404, down = false, chosen = true, storage = {}, rows = 2
       return res(200, Array.from({ length: n }, (_, i) => ({ category_id: (a.startsWith("get_vod") ? "1" : "2") + i, category_name: "Fila " + (a.startsWith("get_vod") ? "P" : "S") + i })));
     }
     const cat = param(url, "category_id");
-    if (full && a === "get_live_categories") return res(200, [{ category_id: "5", category_name: "Mexico" }]);
-    if (full && a === "get_live_streams") return res(200, Array.from({ length: 30 }, (_, i) => ({ stream_id: 500 + i, name: "Canal " + i, category_id: "5" })));
+    if ((full || net.live) && a === "get_live_categories") return res(200, [{ category_id: "5", category_name: "Mexico" }]);
+    if ((full || net.live) && a === "get_live_streams") return res(200, Array.from({ length: 30 }, (_, i) => ({ stream_id: 500 + i, name: "Canal " + i, category_id: "5" })));
     if (a === "get_vod_streams") return res(200, Array.from({ length: rows }, (_, i) => ({ stream_id: Number(cat) * 100 + i, name: `${h} Peli ${cat}-${i}`, category_id: cat, container_extension: "mp4", stream_icon: poster(i), rating: String(5 + (i % 5)), added: String(1000 - i) })));
     if (a === "get_series") return res(200, Array.from({ length: rows }, (_, i) => ({ series_id: Number(cat) * 100 + i, name: `${h} Serie ${cat}-${i}`, cover: poster(i), rating: "7" })));
     return res(200, []);
@@ -582,3 +582,44 @@ test("tv: cuando llega el Top 10 cada caja enfocable de las filas sigue ahí", a
   const now = new Set(stopKeys(despues));
   assert.deepEqual(stopKeys(antes).filter((k) => !now.has(k)), []);
 });
+
+// Fuera del tick también cambia de cuenta: una categoría, una búsqueda o el En vivo. Lo pedido se ve y el Inicio es del nuevo.
+const PANTALLAS = {
+  vcat: { route: { name: "main", params: {} }, pedir: async (p) => { await p.ev("tab", PHONE, { value: "movies" }); await p.ev("vcat", PHONE, { arg: "11" }); }, ve: (h) => h + " Peli 11-" },
+  stick: { route: { name: "search", params: {} }, pedir: async (p, route) => { await p.ev("search", PHONE, { value: "Peli", route }); await p.ev("stick", PHONE, { route }); }, ve: (h) => h + " Peli " },
+  ltick: { route: { name: "live", params: {} }, pedir: async (p, route) => { await p.ev("go", PHONE, { arg: "live" }); await p.ev("ltick", PHONE, { route }); }, ve: () => "Canal " },
+};
+/** Dibuja la ruta y atiende sus temporizadores hasta que no quede ninguno corto. */
+async function asentar(p, route) {
+  for (let i = 0; i < 40; i++) {
+    const v = await p.S.screen({ state: p.state(), route, lang: "es", ...PHONE });
+    if (!v.every || v.every.ms > 5000) return JSON.stringify(v);
+    await p.ev(v.every.event, PHONE, { route });
+  }
+  throw new Error("no se asienta");
+}
+for (const [nombre, caso] of Object.entries(PANTALLAS)) {
+  for (const cambia of [true, false]) {
+    test(`${nombre}: ${cambia ? "la cuenta pasa de A a B al pedirlo" : "sin cambio de cuenta nada se pide dos veces"}`, async () => {
+      const w = world({ feed: rails("DelA", 0) });
+      w.net.feed = (key) => (key === w.B ? rails("DelB", 5000) : rails("DelA", 0));
+      const p = await open(w);
+      await p.ev("open", PHONE);
+      await p.settle(PHONE);
+      const n = w.requests.length;
+      w.net.live = true; // el En vivo con canales solo desde aquí: así el Inicio no lo deja ya en memoria
+      if (cambia) w.net.dead = "a";
+      await caso.pedir(p, caso.route);
+      const json = await asentar(p, caso.route);
+      assert.equal(JSON.parse(w.kino.storage.get("srvs")).idx, cambia ? 1 : 0);
+      assert.ok(json.includes(caso.ve(cambia ? "b" : "a")), "lo pedido se ve");
+      const pedidas = w.requests.slice(n).map((r) => r.url).filter((u) => /\.example/.test(u) && (cambia ? new URL(u).hostname.startsWith("b") : true));
+      assert.deepEqual(pedidas.filter((u, i) => pedidas.indexOf(u) !== i), [], "nada dos veces");
+      if (!cambia) return;
+      await p.ev("tab", PHONE, { value: "home" });
+      const x = visto(await p.settle(PHONE), PHONE);
+      for (const [k, l] of Object.entries(x)) assert.ok(l.every((t) => t.includes("DelB")), k + " " + l[0]);
+      assert.equal(x.estrenos.length, 10);
+    });
+  }
+}
