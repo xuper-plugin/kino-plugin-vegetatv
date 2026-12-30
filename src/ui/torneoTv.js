@@ -88,13 +88,17 @@ export function bar(ctx, Hbox, animeKey) {
 
 /**
  * Las diez inclinadas del dibujo: las piezas, montadas unas sobre otras, se ponen a mano (no toman foco) y encima va un Row de
- * verdad con una caja transparente por celda, del ancho del paso (89 dp).
+ * verdad con una caja transparente por celda, del ancho del paso (89 dp). `straight`: afiches rectos no se montan; van
+ * separados 8 dp dentro del margen de la página, y cada caja justo sobre el suyo.
  */
-function inclined(key, y, h, Hbox, items) {
-  const pics = items.map((it, i) => pic(it.url, `106:${h}`, { key: `${it.key}-i`, alt: it.name, altEn: it.name, positioned: place(40 + 89 * i, y, 106, h, W, Hbox) }));
-  const row = { type: "Row", key, positioned: place(48.5, y, 89 * items.length, h, W, Hbox), children: items.map((it) => ({
+function inclined(key, y, h, Hbox, items, straight = false) {
+  const gap = 8, w = straight ? (W - 2 * SIDE - gap * 9) / 10 : 106;
+  const [x0, step] = straight ? [SIDE, w + gap] : [40, 89];
+  const pics = items.map((it, i) => pic(it.url, `${w}:${h}`, { key: `${it.key}-i`, alt: it.name, altEn: it.name, positioned: place(x0 + step * i, y, w, h, W, Hbox) }));
+  const at = straight ? [SIDE, step * items.length - gap] : [48.5, 89 * items.length];
+  const row = { type: "Row", key, ...(straight ? { gap } : {}), positioned: place(at[0], y, at[1], h, W, Hbox), children: items.map((it) => ({
     type: "Stack", key: it.key, weight: 1, radius: "small", onTap: press(it.key, it.action), focusData: it.data,
-    ...(it.hint ? { tooltip: cut(it.name) } : {}), ...(it.autofocus ? { autofocus: true } : {}), children: [pic(CLEAR, `89:${h}`)],
+    ...(it.hint ? { tooltip: cut(it.name) } : {}), ...(it.autofocus ? { autofocus: true } : {}), children: [pic(CLEAR, `${straight ? w : 89}:${h}`)],
   })) };
   return [...pics, row];
 }
@@ -131,7 +135,7 @@ function hero(ctx, list, pick, animeKey, focusFirst) {
     letter("L_PICK", ctx, "tv-pick", 48, 366, 28, H),
     ...inclined("tv-estrenos", 400, 118, H, list.map((e, i) => ({
       key: "tv-est-" + e.id, name: e.title, url: e.thumb ? imgUrl(e.thumb) : e.poster,
-      action: titleGo(e), data: estrenoData(ctx, e), autofocus: focusFirst && i === 0 }))),
+      action: titleGo(e), data: estrenoData(ctx, e), autofocus: focusFirst && i === 0 })), list.every((e) => !e.thumb)),
   ] };
 }
 

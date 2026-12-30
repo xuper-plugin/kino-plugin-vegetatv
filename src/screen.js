@@ -1066,7 +1066,7 @@ const events = {
   },
   async retry({ state }) {
     // La página de error no tiene tick: tras una vista que reventó, el archivo se pide aquí mismo.
-    if (mustRefetch) { mustRefetch = false; await refreshTorneo({ force: true }); }
+    if (mustRefetch) { mustRefetch = false; await refreshTorneo({ force: true, timeoutMs: 8000 }); }
     const tab = tabOf(state);
     const lang = wantedLang(state);
     forgetTries();

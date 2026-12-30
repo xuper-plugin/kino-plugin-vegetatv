@@ -270,6 +270,34 @@ test("TV: las tarjetas de las filas empiezan donde sus títulos, con el mismo ma
   for (const r of rows) assert.deepEqual(r.padding, { start: 48, end: 48 }, r.key);
 });
 
+test("TV: con afiches rectos quedan separados dentro del margen, cada caja sobre el suyo; los inclinados, como estaban", async () => {
+  const boxes = async (w) => {
+    const v = await (await open(w)).settle(TVDEV);
+    const row = all(v, (n) => n.key === "tv-estrenos")[0];
+    return { row, pics: all(v, (n) => /^tv-est-.*-i$/.test(n.key || "")).map((n) => n.positioned) };
+  };
+  const num = (s) => Math.round(parseFloat(s) * 96) / 10; // % del ancho de 960 -> dp
+  const straight = await boxes(world());
+  assert.equal(straight.row.gap, 8);
+  assert.deepEqual([num(straight.row.positioned.left), num(straight.row.positioned.width)], [48, 864]);
+  straight.pics.forEach((p, i) => assert.deepEqual([num(p.left), num(p.width)], [Math.round((48 + 87.2 * i) * 10) / 10, 79.2], "afiche " + i));
+  const slanted = await boxes(world({ file: "ok", content: (k) => torneo(k, { estrenos: [1, 2].map((n) => ({ ...card(n), thumb: "t.webp" })) }) }));
+  assert.equal(slanted.row.gap, undefined);
+  assert.deepEqual(slanted.pics.map((p) => [num(p.left), num(p.width)]), [[40, 106], [129, 106]]);
+});
+
+test("Reintentar no espera el archivo más de 8 s", async () => {
+  const w = world({ file: "ok" });
+  const p = await open(w);
+  await p.settle(PHONE);
+  p.S.VIEWS.torneoPhone = () => { throw new Error("boom"); };
+  await p.view(PHONE);
+  const n = w.requests.length;
+  await p.ev("retry", PHONE);
+  const file = w.requests.slice(n).find((r) => r.url.includes("/torneo/torneo/"));
+  assert.equal(file.init.timeoutMs, 8000);
+});
+
 test("un archivo que no llegó se vuelve a pedir al abrir la página y a los minutos, y al llegar reemplaza a las filas", async () => {
   for (const how of ["open", "hrefresh"]) {
     const w = world();

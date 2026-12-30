@@ -7701,9 +7701,12 @@ function bar(ctx, Hbox, animeKey) {
     { type: "Row", key: "tv-bar", justify: s ? "spaceBetween" : "end", align: "center", positioned: place(221, 20, W - 221 - 44, 40, W, Hbox), children: [...chip2, nav] }
   ];
 }
-function inclined(key, y, h, Hbox, items) {
-  const pics = items.map((it, i) => pic(it.url, `106:${h}`, { key: `${it.key}-i`, alt: it.name, altEn: it.name, positioned: place(40 + 89 * i, y, 106, h, W, Hbox) }));
-  const row3 = { type: "Row", key, positioned: place(48.5, y, 89 * items.length, h, W, Hbox), children: items.map((it) => ({
+function inclined(key, y, h, Hbox, items, straight = false) {
+  const gap = 8, w = straight ? (W - 2 * SIDE - gap * 9) / 10 : 106;
+  const [x0, step2] = straight ? [SIDE, w + gap] : [40, 89];
+  const pics = items.map((it, i) => pic(it.url, `${w}:${h}`, { key: `${it.key}-i`, alt: it.name, altEn: it.name, positioned: place(x0 + step2 * i, y, w, h, W, Hbox) }));
+  const at3 = straight ? [SIDE, step2 * items.length - gap] : [48.5, 89 * items.length];
+  const row3 = { type: "Row", key, ...straight ? { gap } : {}, positioned: place(at3[0], y, at3[1], h, W, Hbox), children: items.map((it) => ({
     type: "Stack",
     key: it.key,
     weight: 1,
@@ -7712,7 +7715,7 @@ function inclined(key, y, h, Hbox, items) {
     focusData: it.data,
     ...it.hint ? { tooltip: cut(it.name) } : {},
     ...it.autofocus ? { autofocus: true } : {},
-    children: [pic(CLEAR, `89:${h}`)]
+    children: [pic(CLEAR, `${straight ? w : 89}:${h}`)]
   })) };
   return [...pics, row3];
 }
@@ -7754,7 +7757,7 @@ function hero2(ctx, list5, pick, animeKey, focusFirst) {
       action: titleGo2(e),
       data: estrenoData(ctx, e),
       autofocus: focusFirst && i === 0
-    })))
+    })), list5.every((e) => !e.thumb))
   ] };
 }
 function cartaNode(ctx, g, big2) {
@@ -9435,7 +9438,7 @@ var events = {
   async retry({ state }) {
     if (mustRefetch) {
       mustRefetch = false;
-      await refreshTorneo({ force: true });
+      await refreshTorneo({ force: true, timeoutMs: 8e3 });
     }
     const tab = tabOf2(state);
     const lang5 = wantedLang(state);
