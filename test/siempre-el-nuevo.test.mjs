@@ -95,8 +95,6 @@ async function open(w) {
   return { S, ev, view, settle, reopen, state: () => state };
 }
 
-// En la TV lo que abre pasa por `tOpen`, que lleva el `go` en su arg.
-const destino = (t) => (t?.event === "tOpen" ? JSON.parse(t.arg)[1] : t?.go) || {};
 const all = (n, p, out = []) => { if (!n || typeof n !== "object") return out; if (p(n)) out.push(n); Object.values(n).forEach((v) => all(v, p, out)); return out; };
 const keys = (v) => new Set(all(v, (n) => typeof n.key === "string").map((n) => n.key));
 const rootOf = (dev) => (dev.device === "tv" ? "tv-torneo" : "torneo");
@@ -134,18 +132,17 @@ for (const dev of [PHONE, TVDEV, OLD_PHONE, OLD_TV]) {
     if (dev.device === "tv") {
       const rows = all(v, (n) => /^tvRail-fila-[^_]*-row$/.test(n.key || ""));
       assert.equal(rows.length, CATS);
-      for (const r of rows) assert.ok(destino(r.children.at(-1).onTap).browse.ref, "Ver más");
+      for (const r of rows) assert.ok(r.children.at(-1).onTap.go.browse.ref, "Ver más");
     } else {
       const rails = all(v, (n) => n.type === "titleRail" && !n.hidden);
       assert.equal(rails.length, CATS);
       assert.ok(rails.every((r) => r.ref && r.items.length === 20));
     }
     // La primera sección (la portada) abre un título de verdad.
-    const tocas = all(v, (n) => !!n.onTap).map((n) => destino(n.onTap));
-    const goes = [...all(v, (n) => !!n.go?.title).map((n) => n.go), ...tocas].filter((g) => g.title).map((g) => g.title);
+    const goes = all(v, (n) => !!n.go?.title).map((n) => n.go.title);
     assert.match(goes[0].ref, /^(vod|series):/);
     // Una carta abre la página de su categoría, no un camino que no existe.
-    const browse = [...all(v, (n) => !!n.go?.browse?.ref).map((n) => n.go), ...tocas].filter((g) => g.browse?.ref);
+    const browse = all(v, (n) => !!n.go?.browse?.ref);
     assert.ok(browse.length >= 1);
     assert.equal(all(v, (n) => n.event === "tPath" || n.event === "tAlbum").length, 0);
     const before = w.requests.filter((r) => /\.example/.test(r.url)).length;
@@ -385,7 +382,7 @@ function agree(v, tag) {
   const { title } = byKey(v, "tv-estrenos").children[0].focusData;
   assert.ok(title.startsWith(tag), title + " no es de " + tag);
   assert.equal(byKey(v, "tv-title").text, title);
-  assert.equal(destino(byKey(v, "tv-watch").onTap).play.title, title);
+  assert.equal(byKey(v, "tv-watch").onTap.go.play.title, title);
 }
 
 test("TV, página de filas: al llegar las del servidor lo dibujado se queda y cada caja enfocable sigue ahí", async () => {
@@ -504,7 +501,7 @@ for (const dev of [PHONE, TVDEV]) {
     const p = await open(world({ feed: rails("Fija", 0) }));
     await p.ev("open", dev);
     await p.settle(dev);
-    const top = (v) => all(v, (n) => /^(tv-)?top-/.test(n.key || "") && !!n.onTap).map((n) => destino(n.onTap).title.title);
+    const top = (v) => all(v, (n) => /^(tv-)?top-/.test(n.key || "") && !!n.onTap).map((n) => n.onTap.go.title.title);
     const aperturas = [];
     for (const semilla of [0.1, 0.9]) {
       await p.reopen();
@@ -627,8 +624,8 @@ for (const [nombre, caso] of Object.entries(PANTALLAS)) {
   }
 }
 
-// Al volver de lo que se abrió el foco queda en lo pulsado. Kino no avisa al plugin de un `go` suyo y al volver enfoca el
-// `autofocus`: en la TV lo que abre pasa por un evento que lo anota y devuelve ese mismo `go`.
+// Ninguna pulsación que abra o reproduzca un título llama antes al plugin: lleva su `go`, y al lado el `focus` sobre su
+// propia key, que Kino recuerda para la vuelta. Lo que ya era un evento (un camino, buscar, Menú) además queda anotado.
 const lleno = () => {
   const group = (n) => ({ id: "g" + n, title: "Grupo " + n, name: "P" + n, ids: [n] });
   const list = (base) => Array.from({ length: 10 }, (_, i) => card(base + i));
@@ -638,13 +635,14 @@ const lleno = () => {
 };
 const celdas = (v) => all(v, (n) => !!n.onTap && !!n.key && !n.hidden);
 const enfocadas = (v) => all(v, (n) => n.autofocus === true).map((n) => n.key);
+const DE_TITULO = /^(tv-(watch|info|est|top|seen|anime|ep|ch)(-|$)|tvRail-fila)/;
 const DE_PESTANA = /^tv-(nav-(home|movies|series|live|anime)|more-)/; // cambian de pestaña o no abren nada: no hay vuelta
 
 for (const [pagina, mundo, familias] of [
   ["de las filas", () => world({ feed: rails("Fila", 0), full: true }), ["tv-watch", "tv-info", "tv-est", "tv-carta", "tv-top", "tvRail-fila", "tv-ch", "tv-match", "tv-seen", "tv-nav-search", "tv-nav-menu", "tv-nav-server"]],
   ["con archivo", lleno, ["tv-watch", "tv-info", "tv-est", "tv-carta", "tv-album", "tv-pele", "tv-top", "tv-saga", "tv-anime", "tv-ep", "tv-ch"]],
 ]) {
-  test(`TV, página ${pagina}: al volver, el primer foco está solo en lo que se pulsó`, async () => {
+  test(`TV, página ${pagina}: un título se abre sin llamar al plugin y recuerda su celda`, async () => {
     const p = await open(mundo());
     await p.ev("open", TVDEV);
     const inicio = await p.settle(TVDEV);
@@ -652,11 +650,15 @@ for (const [pagina, mundo, familias] of [
     assert.deepEqual(deHoy, ["tv-est-0"]);
     const pulsables = celdas(inicio).filter((n) => !DE_PESTANA.test(n.key));
     for (const f of familias) assert.ok(pulsables.some((n) => n.key.startsWith(f)), f);
-    assert.deepEqual(all(inicio, (n) => !n.hidden && n.type === "titleCard" && !n.onTap).map((n) => n.key), [], "ninguna tarjeta abre por su cuenta");
+    assert.deepEqual(all(inicio, (n) => !n.hidden && n.type === "titleCard" && !n.onTap).map((n) => n.key), [], "ninguna tarjeta sin su `focus`");
     for (const n of pulsables) {
-      assert.ok(!n.onTap.go, n.key + " abre sin avisar al plugin");
-      const out = await p.ev(n.onTap.event, TVDEV, { arg: n.onTap.arg });
-      if (n.onTap.event === "tOpen") assert.ok(out.go.title || out.go.play || out.go.browse, n.key + " abre lo suyo");
+      assert.deepEqual(n.onTap.ui, [{ focus: n.key }], n.key);
+      if (DE_TITULO.test(n.key) && !n.key.startsWith("tv-ch-")) assert.ok(n.onTap.go && !n.onTap.event, n.key + " abre directo");
+      if (n.key.startsWith("tv-ch-")) assert.ok(n.onTap.go?.play && !n.onTap.event, n.key);
+    }
+    // Los eventos que abren otra ruta del plugin lo anotan: al volver, el `autofocus` está ahí.
+    for (const n of pulsables.filter((n) => n.onTap.event)) {
+      await p.ev(n.onTap.event, TVDEV, { arg: n.onTap.arg });
       const v = await p.view(TVDEV);
       assert.deepEqual(enfocadas(v), [n.key], n.key);
       assert.ok(countNodes(v) <= 590, String(countNodes(v)));
@@ -665,21 +667,3 @@ for (const [pagina, mundo, familias] of [
     assert.deepEqual(enfocadas(await p.view(TVDEV)), deHoy, "otra apertura, como siempre");
   });
 }
-
-test("TV: si lo pulsado ya no está, el foco va donde hoy; cambiar de pestaña lo olvida", async () => {
-  const w = world({ feed: rails("Antes", 0) });
-  const p = await open(w);
-  await p.ev("open", TVDEV);
-  const v = await p.settle(TVDEV);
-  const carta = celdas(v).find((n) => n.key === "tvRail-fila-1-2");
-  await p.ev("tOpen", TVDEV, { arg: carta.onTap.arg });
-  assert.deepEqual(enfocadas(await p.view(TVDEV)), [carta.key]);
-  await p.ev("tab", TVDEV, { value: "movies" });
-  await p.ev("tab", TVDEV, { value: "home" });
-  assert.deepEqual(enfocadas(await p.view(TVDEV)), ["tv-est-0"]);
-  await p.ev("tOpen", TVDEV, { arg: carta.onTap.arg });
-  w.net.feed = rails("Nueva", 5000);
-  await p.ev("hrefresh", TVDEV);
-  await p.ev("retry", TVDEV);
-  assert.deepEqual(enfocadas(await p.settle(TVDEV)), ["tv-est-0"]);
-});

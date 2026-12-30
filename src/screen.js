@@ -735,36 +735,10 @@ function withHomeCards(tree, t) {
   return withCards(tree, cards.filter((x) => need.has(identity(x))));
 }
 
-// Kino no avisa al plugin de un `go` suyo, y al volver da el foco al `autofocus` del árbol. En la TV lo que abre pasa por
-// `tOpen`, que anota lo pulsado (`state.back`, como los demás eventos) y devuelve ese mismo `go`. Si ya no está en su celda,
-// vale la misma cosa en otra de la misma fila; si tampoco, queda el `autofocus` de siempre.
-const OPENS = ["title", "play", "browse"];
-const family = (key) => key.replace(/-\d+/g, "");
-function tvOpens(tree, back) {
-  const cells = [];
-  const walk = (n) => {
-    if (!n || typeof n !== "object" || n.hidden) return;
-    // Una titleCard sin `onTap` la abre Kino solo: se le pone el mismo destino.
-    const i = n.type === "titleCard" && !n.onTap ? n.item : null;
-    const go = i ? { [i.kind === "live" ? "play" : "title"]: { ref: i.ref, kind: i.kind, id: i.id, title: i.title } } : n.onTap?.go;
-    if (go && OPENS.some((k) => go[k])) n.onTap = { ui: n.onTap?.ui || [{ focus: n.key }], event: "tOpen", arg: JSON.stringify([n.key, go]) };
-    if (n.onTap) cells.push(n);
-    for (const [k, v] of Object.entries(n)) if (k !== "onTap" && k !== "focusData" && k !== "item") walk(v);
-  };
-  walk(tree);
-  if (!back?.startsWith("tOpen:")) return tree;
-  const [key, go] = JSON.parse(back.slice(6));
-  const want = JSON.stringify(go);
-  const same = cells.filter((n) => n.onTap.event === "tOpen" && JSON.stringify(JSON.parse(n.onTap.arg)[1]) === want);
-  const target = same.find((n) => n.key === key) || same.find((n) => family(n.key) === family(key));
-  if (target) { for (const n of cells) delete n.autofocus; target.autofocus = true; }
-  return tree;
-}
-
 function torneoScreen(c, data, state) {
   const timer = pendingUnit(state, "home") !== null ? TICK : { every: { ms: REFRESH_MS, event: "hrefresh" } };
   const vctx = viewCtx(c);
-  if (vctx.tv) return tgDecorate({ ...tvOpens(withHomeCards(VIEWS.torneoTv(vctx, data, state), data), state.back?.main), ...timer }, c);
+  if (vctx.tv) return tgDecorate({ ...withHomeCards(VIEWS.torneoTv(vctx, data, state), data), ...timer }, c);
   // Con el Inicio armado de las filas, ellas van antes que el en vivo y «más secciones», y los partidos que sobran al final.
   const moreOf = (d) => [...(d.filas ? filasPhone(d) : []), ...VIEWS.torneoMas(vctx, d, state), ...(d.filas ? masPartidos(vctx.matches) : [])];
   let shown = data, more = moreOf(data);
@@ -1100,7 +1074,7 @@ const events = {
     setStored(TAB_KEY, tab);
     const failed = { ...(state.failed || {}) };
     for (const u of unitsFor(tab, wantedLang(state))) delete failed[u];
-    return { state: { tab, ...bump(state), failed, ...(state.back?.main?.startsWith("tOpen:") ? { back: { ...state.back, main: null } } : {}) } };
+    return { state: { tab, ...bump(state), failed } };
   },
   lang({ value, state }) {
     if (!isLang(value)) return null;
@@ -1189,8 +1163,6 @@ const events = {
     return { state: { ...bump(state) } };
   },
   openSearch(ev) { return { route: { push: "search" }, state: { sq: "", sstate: null, ...cameFrom({ ...ev, state: ev.state || {} }, "openSearch") } }; },
-  // Lo que en la TV abre un título, lo reproduce o abre una categoría (ver tvOpens).
-  tOpen(ev) { return { go: JSON.parse(ev.arg)[1], state: { ...cameFrom(ev, "tOpen:" + ev.arg), ...bump(ev.state) } }; },
   search({ value, route }) {
     const raw = typeof value === "string" ? value : value && typeof value.q === "string" ? value.q : "";
     const q = raw.trim().slice(0, 100);
