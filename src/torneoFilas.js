@@ -41,6 +41,28 @@ function mixed(rails) {
 /** Una por título, la primera que llega. */
 const unique = (cards) => cards.filter((c, i) => cards.findIndex((x) => x.id === c.id) === i);
 
+/** Lo ya dibujado manda, en su orden; lo que llega se añade detrás. `merge(antes, ahora)` completa la tarjeta que repite. */
+function fill(shown, now, max = Infinity, merge = (old) => old) {
+  const fresh = new Map(now.map((x) => [x.id, x]));
+  const old = new Set(shown.map((x) => x.id));
+  return [...shown.map((x) => (fresh.has(x.id) ? merge(x, fresh.get(x.id)) : x)), ...now.filter((x) => !old.has(x.id))].slice(0, max);
+}
+// La copia guardada no trae nota ni duración: se completan, lo demás de la tarjeta se queda.
+const scored = (old, now) => ({ ...(now.nota ? { nota: now.nota } : {}), ...(now.min ? { min: now.min } : {}), ...old });
+
+/** La página de filas que sigue abierta: [shown] es lo que ya se dibujó y [now] lo que dan las filas cargadas. */
+export function keepShown(shown, now) {
+  if (!shown) return now;
+  return {
+    ...now,
+    estrenos: fill(shown.estrenos, now.estrenos, ESTRENOS, scored),
+    cartas: fill(shown.cartas, now.cartas, CARTAS),
+    top10: shown.top10.length ? shown.top10 : now.top10,
+    canales: fill(shown.canales, now.canales),
+    filas: fill(shown.filas, now.filas, Infinity, (f, n) => ({ ...f, items: fill(f.items, n.items) })),
+  };
+}
+
 /**
  * { key (serverKey), slides, rails (filas en forma de tarjeta), recent, country, langs, lang } -> los datos del torneo, o null sin filas.
  * `filas` son las filas del Inicio de antes, enteras, con las dos que la portada no alcanza a mostrar (el resto de «Continuar

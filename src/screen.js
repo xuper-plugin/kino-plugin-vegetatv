@@ -23,7 +23,7 @@ import { torneoMas } from "./ui/torneoMas.js";
 import { torneoTv } from "./ui/torneoTv.js";
 import { filasPhone, masPartidos } from "./ui/torneoFilas.js";
 import { cargandoPhone, cargandoTv, errorPhone, errorTv } from "./ui/torneoEstados.js";
-import { filasTorneo } from "./torneoFilas.js";
+import { filasTorneo, keepShown } from "./torneoFilas.js";
 import { caminoView } from "./ui/camino.js";
 import { albumView } from "./ui/album.js";
 import { servidoresView } from "./ui/servidores.js";
@@ -127,7 +127,10 @@ function serverChosen() {
   return true;
 }
 
+let drawn = null; // la página de filas ya dibujada: { id: servidor|idioma, data, opened }
+
 function resetCaches() {
+  drawn = null;
   memo.clear();
   liveChans.clear();
   homePlan.clear();
@@ -592,25 +595,21 @@ function tabData(tab, lang, state = {}) {
     const one = base && state.cat ? onlyCat.get(`${tab}:${lang}:${state.cat}`) : null;
     return one ? { ...base, rails: one.rails, hasMore: false, catSel: state.cat } : base ? { ...base, catSel: "" } : null;
   }
-  // El Home se muestra en orden randómico (filas y tarjetas), renovado en cada entrada, para que no se vea igual cada vez.
-  const rnd = (rows) => randomizeHome(rows, homeSeed);
   // Feed pre-armado: si se bajó para este idioma, es la fuente (Home entero al instante, sin recorrer el IPTV).
   const feed = homeFeedData.get(lang);
-  if (feed) return { slides: (feed.slides || []).slice(0, FEATURED), rails: rnd(feed.rows), langs: homeLangsList || feed.langs, lang, partial: false };
+  if (feed) return { slides: (feed.slides || []).slice(0, FEATURED), rails: feed.rows, langs: homeLangsList || feed.langs, lang, partial: false };
   // Home fila por fila: las filas frescas ya cargadas, en el orden del plan.
   const plan = homePlan.get(lang) || [];
   const m = homeRails.get(lang);
   const freshRails = m ? plan.map((p) => m.get(`${p.kind}:${p.id}`)).filter((e) => e && e.card).map((e) => e.card) : [];
   const allDone = homePlan.has(lang) && plan.length > 0 && m && m.size >= plan.length;
-  // Randómico solo cuando el Home está completo (feed/snapshot/allDone). Mientras carga fila por fila se deja el orden natural,
-  // así las filas no saltan de sitio en cada tick mientras van apareciendo.
-  const fresh = () => ({ slides: (homeSlides.get(lang) || []).slice(0, FEATURED), rails: allDone ? rnd(freshRails) : freshRails, langs: homeLangsList, lang, partial: false });
+  const fresh = () => ({ slides: (homeSlides.get(lang) || []).slice(0, FEATURED), rails: freshRails, langs: homeLangsList, lang, partial: false });
   const snap = readHomeSnap(lang);
   // Con snapshot (reapertura): se pinta al instante y se mantiene mientras recarga por detrás, hasta terminar TODAS las filas;
   // así no parpadea (no encoge a 1 fila para volver a crecer). Sin snapshot (primera vez): las filas van apareciendo una a una.
-  if (snap && !allDone) return { slides: (snap.slides || []).slice(0, FEATURED), rails: rnd(snap.rails), langs: homeLangsList, lang, partial: false, stale: true };
+  if (snap && !allDone) return { slides: (snap.slides || []).slice(0, FEATURED), rails: snap.rails, langs: homeLangsList, lang, partial: false, stale: true };
   if (freshRails.length) return fresh();
-  if (snap) return { slides: (snap.slides || []).slice(0, FEATURED), rails: rnd(snap.rails), langs: homeLangsList, lang, partial: false, stale: true };
+  if (snap) return { slides: (snap.slides || []).slice(0, FEATURED), rails: snap.rails, langs: homeLangsList, lang, partial: false, stale: true };
   return null;
 }
 
@@ -629,9 +628,17 @@ const TICK = { every: { ms: POLL_MS, event: "tick" } };
 const LATER = { every: { ms: RETRY_MS, event: "hrefresh" } };
 
 // Los datos del torneo armados con las filas cargadas (src/torneoFilas.js), o null mientras no hay ninguna.
+// Mientras la página siga abierta, lo que ya dibujó no cambia: lo que llega después solo llena huecos (keepShown).
 function rowsData(lang, state) {
+  // Kino dibuja antes de mandar `open`: lo de una apertura anterior se suelta aquí.
+  if (drawn?.opened && !state.drawn) drawn = null;
   const data = tabData("home", lang, state);
-  return data ? filasTorneo({ key: cat.serverKey(), slides: data.slides, rails: data.rails, recent: recentCards || [], country: countryCards || [], langs: data.langs || [], lang: data.lang }) : null;
+  const now = data ? filasTorneo({ key: cat.serverKey(), slides: data.slides, rails: data.rails, recent: recentCards || [], country: countryCards || [], langs: data.langs || [], lang: data.lang }) : null;
+  if (!now) return null;
+  const id = now.serverKey + "|" + lang;
+  const kept = drawn?.id === id ? drawn : null;
+  drawn = { id, data: keepShown(kept?.data, now), opened: !!(kept?.opened || state.drawn) };
+  return drawn.data;
 }
 // Lo que todavía puede traer filas: mientras falte algo de esto, se está cargando.
 const bringsRows = (unit) => unit === "torneo" || unit === "hcheck" || /^(hfeed|hplan|hrail):/.test(unit);
@@ -862,22 +869,6 @@ function fitsFirstRun(unit, until) {
 const cardsOf = (items) => (Array.isArray(items) ? items : []).filter((i) => i && typeof i.id === "string" && typeof i.ref === "string").slice(0, CHANNELS_CAP).map(cardOf);
 const bump = (state) => ({ n: (state.n || 0) + 1 });
 
-// Home randómico: cada vez que la persona entra (evento `open`) se renueva esta semilla, así el orden de las filas (y de las
-// tarjetas dentro de cada fila) cambia entre sesiones; dentro de una misma sesión es estable (no salta mientras navega).
-let homeSeed = (Math.random() * 2147483647) | 0;
-const newHomeSeed = () => { homeSeed = (Math.random() * 2147483647) | 0; };
-function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function shuffleSeeded(arr, seed) {
-  const a = arr.slice();
-  const rnd = mulberry32(seed);
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
-  return a;
-}
-// Reordena las filas y, dentro de cada una, sus tarjetas (sub-semilla por fila para que no permuten todas igual).
-function randomizeHome(rows, seed) {
-  return shuffleSeeded(rows, seed).map((r, i) => (r && Array.isArray(r.items) ? { ...r, items: shuffleSeeded(r.items, (seed + (i + 1) * 0x3c6ef35f) | 0) } : r));
-}
-
 const onlyCat = new Map(); // `${tab}:${lang}:${categoría}` -> { rails } (una categoría entera, hasta 60 títulos)
 
 // El sheet del selector de servidor: un ✓ y resalte en el servidor activo.
@@ -1040,11 +1031,13 @@ const events = {
   async open(ev) {
     const { route, state } = ev;
     if (route && route.name && route.name !== "main") return null;
-    newHomeSeed(); // cada entrada reordena el Home, para que no se vea igual que la vez anterior
     forgetTries();
     const answer = { state: { tab: tabOf(state, route), lang: wantedLang(state), ...bump(state), failed: null } };
     // The owner's Telegram switch: its welcome only on a plain opening with a server chosen (not under the first-run gates)
     const plain = serverChosen() && tgPlainHome(ev);
+    // La página ya dibujada es de esta apertura: la siguiente, que llega con el estado vacío, empieza de nuevo.
+    answer.state.drawn = 1;
+    if (drawn) drawn.opened = true;
     const out = await tgOpen(answer, ev, { id: "vegeta-tv", allowWelcome: plain });
     // El acceso directo se ofrece una sola vez, en el celular; si toca la bienvenida de Telegram, en la entrada siguiente.
     const offer = plain && ev.device === "phone" && !(out.state.tg && out.state.tg.welcome) && !getStored(PIN_KEY) && put(PIN_KEY, "1");
@@ -1062,6 +1055,7 @@ const events = {
   lang({ value, state }) {
     if (!isLang(value)) return null;
     setStored(LANG_KEY, value);
+    drawn = null;
     return { state: { lang: value, cat: null, ...bump(state), failed: null } };
   },
   async retry({ state }) {
@@ -1070,6 +1064,7 @@ const events = {
     const tab = tabOf(state);
     const lang = wantedLang(state);
     forgetTries();
+    drawn = null;
     for (const u of unitsFor(tab, lang)) {
       const key = memoKey(u);
       if (memo.has(key) && memo.get(key).partial) memo.delete(key);

@@ -89,7 +89,9 @@ async function open(w) {
     }
     throw new Error("never settled");
   };
-  return { S, ev, view, settle, state: () => state };
+  // Volver a abrir en el mismo runtime: Kino empieza con el estado vacío, dibuja y después manda `open`.
+  const reopen = async () => { state = {}; };
+  return { S, ev, view, settle, reopen, state: () => state };
 }
 
 const all = (n, p, out = []) => { if (!n || typeof n !== "object") return out; if (p(n)) out.push(n); Object.values(n).forEach((v) => all(v, p, out)); return out; };
@@ -382,7 +384,7 @@ function agree(v, tag) {
   assert.equal(byKey(v, "tv-watch").onTap.go.play.title, title);
 }
 
-test("TV, página de filas: al llegar las del servidor cambian los títulos y cada caja enfocable sigue ahí", async () => {
+test("TV, página de filas: al llegar las del servidor lo dibujado se queda y cada caja enfocable sigue ahí", async () => {
   const w = world({ feed: rails("El niño", 0) });
   await (await open(w)).settle(TVDEV);
   w.net.feed = rails("Ebenezer", 5000);
@@ -390,7 +392,7 @@ test("TV, página de filas: al llegar las del servidor cambian los títulos y ca
   const before = await p.view(TVDEV);
   agree(before, "El niño "); // lo guardado, al instante
   const after = await p.settle(TVDEV);
-  agree(after, "Ebenezer ");
+  agree(after, "El niño ");
   const now = new Set(stopKeys(after));
   assert.ok(stopKeys(before).length > 40);
   assert.deepEqual(stopKeys(before).filter((k) => !now.has(k)), []);
@@ -414,3 +416,75 @@ test("TV, página con archivo: al llegar uno más nuevo, cada caja enfocable sig
   for (const row of ["tv-est-", "tv-carta-", "tv-pele-", "tv-top-", "tv-anime-", "tv-saga-", "tv-ep-", "tv-ch-"]) assert.ok(stopKeys(before).some((k) => k.startsWith(row)), row);
   assert.deepEqual(stopKeys(before).filter((k) => !now.has(k)), []);
 });
+
+// Lo que se ve se queda: con la página abierta, lo que llega después solo llena huecos al final.
+function visto(v, dev) {
+  if (dev.device === "tv") {
+    const de = (re) => all(v, (n) => re.test(n.key || "") && !!n.focusData).map((n) => n.focusData.title);
+    return { estrenos: byKey(v, "tv-estrenos").children.map((n) => n.focusData.title), cartas: de(/^tv-carta-\d+$/), top: de(/^tv-top-\d+$/),
+      ...Object.fromEntries(all(v, (n) => /^tvRail-fila-\d+-row$/.test(n.key || "")).map((r, i) => ["fila" + i, r.children.filter((n) => !n.key.endsWith("-more")).map((n) => n.item.title)])) };
+  }
+  return { estrenos: all(v, (n) => /^pick-/.test(n.key || "") && !!n.onTap).map((n) => n.children[0].alt),
+    filas: all(v, (n) => n.type === "titleRail" && !n.hidden).map((r) => r.title),
+    ...Object.fromEntries(all(v, (n) => n.type === "titleRail" && !n.hidden).map((r, i) => ["fila" + i, r.items.map((c) => c.title)])) };
+}
+function crecio(antes, ahora, paso) {
+  for (const [k, l] of Object.entries(antes)) assert.deepEqual((ahora[k] || []).slice(0, l.length), l, paso + " " + k);
+}
+const uno = (tag, base, n) => [{ ...rails(tag, base)[0], items: rails(tag, base)[0].items.slice(0, n) }];
+
+for (const dev of [PHONE, TVDEV]) {
+  test(`${dev.device}: de lo guardado a las filas del servidor en tres pasos, lo dibujado no cambia de título ni de orden`, async () => {
+    const w = world({ feed: uno("Guardada", 0, 6) });
+    await (await open(w)).settle(dev);
+    w.net.feed = rails("Servidor", 5000);
+    const p = await open(w);
+    const pasos = [await p.view(dev)];
+    await p.ev("open", dev);
+    pasos.push(await p.view(dev));
+    pasos.push(await p.settle(dev));
+    w.net.feed = [...rails("Tarde", 9000), ...rails("Servidor", 5000)];
+    await p.ev("hrefresh", dev);
+    pasos.push(await p.settle(dev));
+    const vistos = pasos.map((v) => visto(v, dev));
+    assert.equal(vistos[0].estrenos.length, 6);
+    assert.ok(vistos[0].estrenos.every((t) => t.startsWith("Guardada")));
+    assert.equal(vistos.at(-1).estrenos.length, 10, "los huecos se llenan");
+    vistos.slice(1).forEach((x, i) => crecio(vistos[i], x, "paso " + (i + 1)));
+  });
+
+  test(`${dev.device}: las filas del catálogo, una por tick, se añaden al final`, async () => {
+    const p = await open(world());
+    const vistos = [];
+    for (let i = 0; i < 60; i++) {
+      const v = await p.view(dev);
+      if (!keys(v).has("cargando")) vistos.push(visto(v, dev));
+      if (v.every?.event !== "tick") break;
+      await p.ev("tick", dev);
+    }
+    assert.ok(vistos.length >= 3, String(vistos.length));
+    vistos.slice(1).forEach((x, i) => crecio(vistos[i], x, "paso " + (i + 1)));
+  });
+
+  test(`${dev.device}: cambiar de servidor o de idioma, Reintentar y volver a abrir empiezan de nuevo`, async () => {
+    const pick = (p, i) => p.ev("srv.pick", dev, { arg: String(i), route: { name: "servers", params: {} } });
+    const casos = {
+      servidor: async (p) => { await pick(p, 1); await p.settle(dev); await pick(p, 0); },
+      idioma: async (p) => { await p.ev("lang", dev, { value: "en" }); await p.ev("lang", dev, { value: "es" }); },
+      reintentar: (p) => p.ev("retry", dev),
+      reabrir: (p) => p.reopen(),
+    };
+    for (const [caso, hacer] of Object.entries(casos)) {
+      const w = world({ feed: rails("Antes", 0) });
+      const p = await open(w);
+      await p.ev("open", dev);
+      await p.settle(dev);
+      w.net.feed = rails("Nueva", 5000);
+      await p.ev("hrefresh", dev);
+      assert.ok(visto(await p.view(dev), dev).estrenos[0].startsWith("Antes"), caso + ": abierta, se queda");
+      await hacer(p);
+      const x = visto(await p.settle(dev), dev);
+      assert.ok(x.estrenos.every((t) => t.startsWith("Nueva")), caso + " " + x.estrenos[0]);
+    }
+  });
+}
