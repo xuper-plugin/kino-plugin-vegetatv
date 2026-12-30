@@ -1875,7 +1875,7 @@ var say = (key, lang5, vars) => {
 };
 
 // src/version.js
-var PLUGIN_VERSION = "0.3.3";
+var PLUGIN_VERSION = "0.3.4";
 
 // src/panels.js
 var PANELS_KEY = "panels:v1";
@@ -3772,14 +3772,14 @@ async function indexFitsFrom(answers, list5, prevIx, until) {
   const entries2 = Object.entries(names && names.vod || {});
   if (!entries2.length) return prevIx && prevIx.src === src ? prevIx : null;
   const idxKey = keyOf(list5.find((s) => indexFitsServer(s.url)));
-  const scored = [];
+  const scored2 = [];
   list5.forEach((s, i) => {
     const data = answers.get(keyOf(s));
     if (!Array.isArray(data)) return;
     const byId = new Map(data.map((c) => [String(c.category_id || ""), String(c.category_name || "")]));
     let n = 0;
     for (const [id, e] of entries2) if (sameIndexName(byId.get(id), e)) n++;
-    if (n / entries2.length >= FIT_MIN) scored.push({ k: keyOf(s), fit: n / entries2.length, full: n === entries2.length, i });
+    if (n / entries2.length >= FIT_MIN) scored2.push({ k: keyOf(s), fit: n / entries2.length, full: n === entries2.length, i });
   });
   const seed = installSeed();
   const tie = (k) => {
@@ -3791,8 +3791,8 @@ async function indexFitsFrom(answers, list5, prevIx, until) {
     }
     return h >>> 0;
   };
-  const others2 = scored.filter((x) => x.k !== idxKey).sort((a, b) => b.fit - a.fit || tie(a.k) - tie(b.k));
-  return { src, fits: scored.map((x) => x.k), full: scored.filter((x) => x.full).map((x) => x.k), ...others2.length ? { home: others2[0].k } : {} };
+  const others2 = scored2.filter((x) => x.k !== idxKey).sort((a, b) => b.fit - a.fit || tie(a.k) - tie(b.k));
+  return { src, fits: scored2.map((x) => x.k), full: scored2.filter((x) => x.full).map((x) => x.k), ...others2.length ? { home: others2[0].k } : {} };
 }
 var ixOf = (map) => map && map.ix && map.ix.src && map.ix.src === indexSource() ? map.ix : null;
 function fitsIndex(srv, map) {
@@ -6853,10 +6853,16 @@ var masPartidos = (matches) => (matches || []).slice(3, 6).map((m) => ({
   subtitleEn: m.league,
   onTap: { event: "go", arg: "match:" + matchQuery(m) }
 }));
-var filasTv = (data, per = Infinity) => [...chips(data).map((c) => ({ ...c, padding: { x: 48 } })), ...data.filas.map((f) => {
-  const key = "tvRail-" + f.id.replace(/[^A-Za-z0-9_-]/g, "-");
+var filasTv = (data, per = Infinity) => [...chips(data).map((c) => ({ ...c, padding: { x: 48 } })), ...data.filas.map((f, i) => {
+  const key = "tvRail-fila-" + i;
   const row3 = rowNode(key, { text: f.title, textEn: f.titleEn, padding: { start: 48 } }, (f.ref ? f.items.slice(0, per) : f.items).map(cardOf), tvFocusData, { more: f.ref ? moreCard(key, f) : null });
-  return row3 && { ...row3, children: [row3.children[0], { ...row3.children[1], padding: { start: 48, end: 48 } }] };
+  if (!row3) return row3;
+  const [title2, scroll2] = row3.children;
+  const cards2 = scroll2.children.map((n, j) => {
+    const more = n.key === key + "-more", k = more ? n.key : key + "-" + j;
+    return { ...n, key: k, onTap: { ui: [{ focus: k }], go: more ? n.onTap.go : { title: { ref: n.item.ref, kind: n.item.kind, id: n.item.id } } } };
+  });
+  return { ...row3, children: [title2, { ...scroll2, children: cards2, padding: { start: 48, end: 48 } }] };
 }).filter(Boolean)];
 var abre = (c) => c.ref ? { go: { browse: { ref: c.ref, title: c.title, titleEn: c.titleEn || c.title } } } : { event: "tPath", arg: String(c.id) };
 var verCategoria = (extra) => txt("Ver la categor\xEDa", "See the category", extra);
@@ -6994,7 +7000,7 @@ function deckCard(ctx, c, i, slot, total, next, prev) {
   const front = slot === "front";
   const [x, y, w, h] = front ? [83, 143, 246, 382] : slot === "left" ? [0, 185, 159, 298] : [253, 185, 159, 298];
   const rel = (ax, ay, aw, ah) => place(ax - x, ay - y, aw, ah, w, h);
-  const [fill2, photo] = front ? [[88, 148, 236, 372], [96, 156, 220, 249]] : slot === "left" ? [[0, 190, 154, 288], [0, 198, 146, 190]] : [[258, 190, 154, 288], [266, 198, 146, 190]];
+  const [fill3, photo] = front ? [[88, 148, 236, 372], [96, 156, 220, 249]] : slot === "left" ? [[0, 190, 154, 288], [0, 198, 146, 190]] : [[258, 190, 154, 288], [266, 198, 146, 190]];
   const ids = list2(c.ids).slice(0, 20);
   const seen = front ? ids.filter((n) => isSeen(n)).length : 0;
   const long2 = c.title.length > 17;
@@ -7004,7 +7010,7 @@ function deckCard(ctx, c, i, slot, total, next, prev) {
   const solid = (key, url2, box2, extra) => pic(url2, "1:1", { key, positioned: box2, ...extra });
   return press2("card-" + c.id, place(x, y, w, h, 412, 650), front ? abre(c) : event("tCard", i), [
     solid(`card-${c.id}-edge`, SOLID.black, FILL3),
-    front ? solid(`card-${c.id}-fill`, SOLID.gold, rel(...fill2)) : art("WHITE", lang(ctx), { key: `card-${c.id}-fill`, positioned: rel(...fill2) }),
+    front ? solid(`card-${c.id}-fill`, SOLID.gold, rel(...fill3)) : art("WHITE", lang(ctx), { key: `card-${c.id}-fill`, positioned: rel(...fill3) }),
     ...c.img ? [pic(imgUrl(c.img), "220:250", { key: `card-${c.id}-photo`, focus: "top", positioned: rel(...photo) })] : [],
     inked(ctx, `card-${c.id}-ink`, rel(tx, ty, tw, th), [{
       type: "Column",
@@ -7751,7 +7757,7 @@ function hero2(ctx, list5, pick, animeKey, focusFirst) {
     ] },
     letter3("L_PICK", ctx, "tv-pick", 48, 366, 28, H),
     ...inclined("tv-estrenos", 400, 118, H, list5.map((e, i) => ({
-      key: "tv-est-" + e.id,
+      key: "tv-est-" + i,
       name: e.title,
       url: e.thumb ? imgUrl(e.thumb) : e.poster,
       action: titleGo2(e),
@@ -7760,8 +7766,8 @@ function hero2(ctx, list5, pick, animeKey, focusFirst) {
     })), list5.every((e) => !e.thumb))
   ] };
 }
-function cartaNode(ctx, g, big2) {
-  const key = "tv-carta-" + g.id;
+function cartaNode(ctx, g, i) {
+  const key = "tv-carta-" + i, big2 = i === 0;
   const { seen, total } = progressOf(g.ids.map((tmdb) => ({ tmdb })));
   const count3 = g.ref ? ["Ver la categor\xEDa", "See the category"] : seen ? [`Llevas ${seen} de ${total}`, `${seen} of ${total} watched`] : [`${total} pel\xEDculas`, `${total} movies`];
   const [W_, base, gap, ph] = big2 ? [212, 240, 32, 172] : [156, 200, 16, 136];
@@ -7802,7 +7808,7 @@ function collections(ctx, data) {
     letter3("L_COLS", ctx, "tv-cols-l", 48, 23, 48, h),
     text2("tv-cols-p", ...data.filas ? ["Abre una carta y mira toda su categor\xEDa.", "Open a card to see its whole category."] : ["Abre una carta y sigue su camino de principio a fin.", "Open a card and follow its path from start to finish."], place(360, 40, 560, 30, W, h), { style: "label" }),
     scrollRow("tv-cartas", 8, [
-      ...cartas.map((g, i) => cartaNode(ctx, g, i === 0)),
+      ...cartas.map((g, i) => cartaNode(ctx, g, i)),
       ...data.filas ? [] : [{
         type: "Stack",
         key: "tv-album",
@@ -7821,8 +7827,8 @@ function collections(ctx, data) {
   ] : [];
   const faces = fighters.length ? [
     letter3("L_FIGHT", ctx, "tv-fight", 48, y, 29, h),
-    ...inclined("tv-caras", y + 39, 123, h, fighters.map((p) => ({
-      key: "tv-pele-" + p.id,
+    ...inclined("tv-caras", y + 39, 123, h, fighters.map((p, i) => ({
+      key: "tv-pele-" + i,
       name: p.name,
       hint: true,
       url: p.faceV ? imgUrl(p.faceV) : CLEAR,
@@ -7870,7 +7876,7 @@ function seenCard(c) {
   return wide("tv-seen-" + c.id, titleGo2(c), ofCard(c, ep || void 0), c.backdrop || c.poster, [[c.title, c.title], ep]);
 }
 function topCard(c, i) {
-  const key = "tv-top-" + c.id;
+  const key = "tv-top-" + i;
   const digits = String(i + 1).split("");
   return poster2(key, c, c.poster, "2:3", [
     {
@@ -7884,8 +7890,8 @@ function topCard(c, i) {
     }
   ]);
 }
-function sagaCard2(ctx, g) {
-  const key = "tv-saga-" + g.id;
+function sagaCard2(ctx, g, i) {
+  const key = "tv-saga-" + i;
   const card4 = g.card?.[lang3(ctx)];
   const photo = pic(card4 || g.img ? imgUrl(card4 || g.img) : CLEAR, "128:150", { key: key + "-i", h: 160, radius: "medium", alt: g.title, altEn: g.titleEn });
   return {
@@ -7898,8 +7904,8 @@ function sagaCard2(ctx, g) {
     children: card4 ? [photo] : [photo, txt(g.title, g.titleEn, { key: key + "-t", style: "caption", bold: true, maxLines: 2, positioned: { left: 8, right: 8, bottom: 6 } })]
   };
 }
-function epCard(c) {
-  const key = "tv-ep-" + c.id;
+function epCard(c, i) {
+  const key = "tv-ep-" + i;
   return wide(key, titleGo2(c), ofCard(c, c.ep ? [c.ep, enEp(c.ep)] : void 0), c.backdrop || c.poster, [[c.title, c.title]], c.ep ? [
     {
       type: "Row",
@@ -7912,8 +7918,8 @@ function epCard(c) {
     }
   ] : []);
 }
-function channelCard(c) {
-  const key = "tv-ch-" + c.id;
+function channelCard(c, i) {
+  const key = "tv-ch-" + i;
   return {
     type: "Stack",
     key,
@@ -7946,14 +7952,14 @@ function torneoTv(ctx, data, state = {}) {
   const pick = list5[state.tPick] ? state.tPick : 0;
   const rowsOf = (data2, per) => {
     const anime = data2.anime ? uniq([...data2.anime.items, ...(data2.anime.tipos || []).flatMap((t) => t.items)]) : [];
-    const animeCells = anime.map((c2) => poster2("tv-anime-" + c2.id, c2, c2.poster));
+    const animeCells = anime.map((c2, i) => poster2("tv-anime-" + i, c2, c2.poster));
     const channels2 = data2.canales.slice(0, 8).map(channelCard);
     const matches = uniq(ctx.matches || []).map(matchCard);
     return [
       ...row(ctx, "seen", "L_KEEP", "", "", uniq(ctx.recent || []).slice(0, 5).map(seenCard)),
       ...row(ctx, "top", "L_TOP", "", "", data2.top10.map(topCard)),
       ...data2.filas ? filasTv(data2, per) : [],
-      ...row(ctx, "saga", "L_STORY", "", "", uniq(data2.sagas).map((g) => sagaCard2(ctx, g))),
+      ...row(ctx, "saga", "L_STORY", "", "", uniq(data2.sagas).map((g, i) => sagaCard2(ctx, g, i))),
       ...row(ctx, "anime", "L_ANIME", "", "", animeCells),
       ...row(ctx, "ep", "L_EP", "", "", uniq(data2.caps).slice(0, 8).map(epCard)),
       ...row(ctx, "live", "L_LIVE", "", "", [...channels2, ...matches].slice(0, data2.filas ? channels2.length + 6 : ROW_MAX)),
@@ -7970,7 +7976,7 @@ function torneoTv(ctx, data, state = {}) {
       art("SHADE_TV", "es", { key: "tv-shade", positioned: place(0, 0, W, 424, W, H) })
     ] : [],
     { type: "SingleChildScrollView", key: "tv-page", positioned: FILL3, children: [
-      hero2(ctx, list5, pick, rows2.slice(0, n2).some((r) => r.key === "tv-row-anime") ? "tv-anime-" + data.anime.items[0].id : null, true),
+      hero2(ctx, list5, pick, rows2.slice(0, n2).some((r) => r.key === "tv-row-anime") ? "tv-anime-0" : null, true),
       ...cols ? [cols] : [],
       ...rows2.slice(0, n2)
     ] }
@@ -8131,6 +8137,23 @@ function mixed(rails) {
   return out;
 }
 var unique = (cards2) => cards2.filter((c, i) => cards2.findIndex((x) => x.id === c.id) === i);
+function fill2(shown2, now, max = Infinity, merge = (old) => old) {
+  const fresh = new Map(now.map((x) => [x.id, x]));
+  const old = new Set(shown2.map((x) => x.id));
+  return [...shown2.map((x) => fresh.has(x.id) ? merge(x, fresh.get(x.id)) : x), ...now.filter((x) => !old.has(x.id))].slice(0, max);
+}
+var scored = (old, now) => ({ ...now.nota ? { nota: now.nota } : {}, ...now.min ? { min: now.min } : {}, ...old });
+function keepShown(shown2, now) {
+  if (!shown2) return now;
+  return {
+    ...now,
+    estrenos: fill2(shown2.estrenos, now.estrenos, ESTRENOS2, scored),
+    cartas: fill2(shown2.cartas, now.cartas, CARTAS),
+    top10: shown2.top10.length ? shown2.top10 : now.top10,
+    canales: fill2(shown2.canales, now.canales),
+    filas: fill2(shown2.filas, now.filas, Infinity, (f, n) => ({ ...f, items: fill2(f.items, n.items) }))
+  };
+}
 function filasTorneo({ key, slides = [], rails = [], recent = [], country = [], langs = [], lang: lang5 = null }) {
   const rows2 = list4(rails).map((r) => ({ ...r, title: showCategory(r.title), items: clean2(r.items).map(shown) })).filter((r) => r.items.length);
   if (!rows2.length) return null;
@@ -8139,7 +8162,7 @@ function filasTorneo({ key, slides = [], rails = [], recent = [], country = [], 
   const movies = rows2.filter((r) => r.items[0].kind !== "series");
   const fromSlides = clean2(slides).map(shown).map((s) => cardOfRow({ ...byId.get(s.id) || {}, id: s.id, ref: s.ref, kind: s.kind, title: s.title }, s.image));
   const estrenos = unique([...fromSlides, ...[...mixed(movies), ...mixed(rows2)].map((c) => cardOfRow(c))].filter((c) => c.poster)).slice(0, ESTRENOS2);
-  const rated = titles.filter((c) => c.rating > 0 && c.rating <= 10 && image2(c.poster)).sort((a, b) => b.rating - a.rating).slice(0, 10);
+  const rated = titles.filter((c) => c.rating > 0 && c.rating <= 10 && image2(c.poster)).sort((a, b) => b.rating - a.rating || (a.id < b.id ? -1 : 1)).slice(0, 10);
   const cartas = rows2.filter((r) => r.ref).slice(0, CARTAS).map((r) => {
     const img2 = r.items.map((c) => image2(c.backdrop) || image2(c.poster)).find(Boolean);
     return { id: r.id, title: r.title, titleEn: r.title, ref: r.ref, ...img2 ? { img: img2, head: img2 } : {}, ids: [] };
@@ -8511,7 +8534,9 @@ function serverChosen() {
   markServerChosen();
   return true;
 }
+var drawn = null;
 function resetCaches() {
+  drawn = null;
   memo2.clear();
   liveChans.clear();
   homePlan.clear();
@@ -8558,6 +8583,7 @@ var snapKey = (tab, lang5) => HOME_SNAP_PREFIX + "v" + SNAP_V + ":" + serverKey(
 var slimRail = (r, per) => ({ id: r.id, title: r.title, ref: r.ref, items: (r.items || []).slice(0, per).map(slimCard) });
 function writeTabSnap(tab, lang5, slides, rails) {
   try {
+    if (movedServer()) return;
     if (!rails || !rails.length) return;
     for (const maxRails of [rails.length, 10, 8, 6, 4, 3]) {
       for (let per = 10; per >= 5; per -= 2) {
@@ -8588,6 +8614,7 @@ function writeHomeSnap(lang5) {
   writeTabSnap("home", lang5, homeSlides.get(lang5) || [], rails);
 }
 var readHomeSnap = (lang5) => readSnap("home", lang5);
+var movedServer = () => !!cacheKey && serverKey() !== cacheKey;
 function syncServer() {
   const key = serverKey();
   if (cacheKey === null || cacheKey === "") {
@@ -8935,7 +8962,7 @@ async function runUnit(unit, opts) {
     else await loadVodTab(tab, lang5, { home: prefix === "home" });
   }
 }
-function tabData(tab, lang5, state = {}) {
+function tabData(tab, lang5, state = {}, seed = 0) {
   if (tab === "live") {
     if (liveFeedData) return liveFeedData;
     const m2 = memo2.get("live");
@@ -8952,18 +8979,19 @@ function tabData(tab, lang5, state = {}) {
     const one = base && state.cat ? onlyCat.get(`${tab}:${lang5}:${state.cat}`) : null;
     return one ? { ...base, rails: one.rails, hasMore: false, catSel: state.cat } : base ? { ...base, catSel: "" } : null;
   }
-  const rnd = (rows2) => randomizeHome(rows2, homeSeed);
+  const rnd = (rows2) => randomizeHome(rows2, seed);
+  const mix = (slides) => shuffleSeeded((slides || []).slice(0, FEATURED), seed);
   const feed = homeFeedData.get(lang5);
-  if (feed) return { slides: (feed.slides || []).slice(0, FEATURED), rails: rnd(feed.rows), langs: homeLangsList || feed.langs, lang: lang5, partial: false };
+  if (feed) return { slides: mix(feed.slides), rails: rnd(feed.rows), langs: homeLangsList || feed.langs, lang: lang5, partial: false };
   const plan = homePlan.get(lang5) || [];
   const m = homeRails.get(lang5);
   const freshRails = m ? plan.map((p) => m.get(`${p.kind}:${p.id}`)).filter((e) => e && e.card).map((e) => e.card) : [];
   const allDone = homePlan.has(lang5) && plan.length > 0 && m && m.size >= plan.length;
-  const fresh = () => ({ slides: (homeSlides.get(lang5) || []).slice(0, FEATURED), rails: allDone ? rnd(freshRails) : freshRails, langs: homeLangsList, lang: lang5, partial: false });
+  const fresh = () => ({ slides: mix(homeSlides.get(lang5)), rails: rnd(freshRails), langs: homeLangsList, lang: lang5, partial: false });
   const snap2 = readHomeSnap(lang5);
-  if (snap2 && !allDone) return { slides: (snap2.slides || []).slice(0, FEATURED), rails: rnd(snap2.rails), langs: homeLangsList, lang: lang5, partial: false, stale: true };
+  if (snap2 && !allDone) return { slides: mix(snap2.slides), rails: rnd(snap2.rails), langs: homeLangsList, lang: lang5, partial: false, stale: true };
   if (freshRails.length) return fresh();
-  if (snap2) return { slides: (snap2.slides || []).slice(0, FEATURED), rails: rnd(snap2.rails), langs: homeLangsList, lang: lang5, partial: false, stale: true };
+  if (snap2) return { slides: mix(snap2.slides), rails: rnd(snap2.rails), langs: homeLangsList, lang: lang5, partial: false, stale: true };
   return null;
 }
 var tabOf2 = (state, route) => {
@@ -8978,8 +9006,14 @@ function sinTitulos(c, failed, timer) {
 var TICK = { every: { ms: POLL_MS, event: "tick" } };
 var LATER = { every: { ms: RETRY_MS, event: "hrefresh" } };
 function rowsData(lang5, state) {
-  const data = tabData("home", lang5, state);
-  return data ? filasTorneo({ key: serverKey(), slides: data.slides, rails: data.rails, recent: recentCards || [], country: countryCards || [], langs: data.langs || [], lang: data.lang }) : null;
+  const id = serverKey() + "|" + lang5;
+  const kept = drawn?.id === id ? drawn : null;
+  const seed = kept ? kept.seed : newHomeSeed();
+  const data = tabData("home", lang5, state, seed);
+  const now = data ? filasTorneo({ key: serverKey(), slides: data.slides, rails: data.rails, recent: recentCards || [], country: countryCards || [], langs: data.langs || [], lang: data.lang }) : null;
+  if (!now) return null;
+  drawn = { id, seed, data: keepShown(kept?.data, now), opened: !!(kept?.opened || state.drawn) };
+  return drawn.data;
 }
 var bringsRows = (unit) => unit === "torneo" || unit === "hcheck" || /^(hfeed|hplan|hrail):/.test(unit);
 function homeView(c, state) {
@@ -9123,6 +9157,7 @@ async function screen2(ctx) {
   const name = c.route && SCREEN_ROUTES.includes(c.route.name) ? c.route.name : "main";
   try {
     syncServer();
+    if (name === "main" && drawn?.opened && !state.drawn) drawn = null;
     if (name === "search") {
       const query = typeof state.sq === "string" ? state.sq : "";
       const items = found && found.q === query ? found.items : null;
@@ -9205,10 +9240,7 @@ function fitsFirstRun(unit, until) {
 }
 var cardsOf = (items) => (Array.isArray(items) ? items : []).filter((i) => i && typeof i.id === "string" && typeof i.ref === "string").slice(0, CHANNELS_CAP).map(cardOf);
 var bump = (state) => ({ n: (state.n || 0) + 1 });
-var homeSeed = Math.random() * 2147483647 | 0;
-var newHomeSeed = () => {
-  homeSeed = Math.random() * 2147483647 | 0;
-};
+var newHomeSeed = () => Math.random() * 2147483647 | 0;
 function mulberry32(a) {
   return function() {
     a |= 0;
@@ -9256,6 +9288,7 @@ async function loadOnlyCat(tab, lang5, id) {
   const key = `${tab}:${lang5}:${id}`;
   if (onlyCat.has(key)) return;
   const info2 = await loadRailsInfo(tab === "movies" ? "vod" : "series", 1, 60, { lang: lang5, only: id });
+  syncServer();
   onlyCat.set(key, { rails: railCards(info2.rails.map((r) => ({ ...r, items: r.items.map(withFicha) }))) });
 }
 var MORE2 = [
@@ -9398,7 +9431,6 @@ var events = {
       if (id !== null) await loadOnlyCat(tab, content, id);
     }
     setStored(TAB_KEY, tab);
-    cacheKey = serverKey();
     return { state: { tab, cat: id, failed: null, ...bump(state) }, ...wants.length && id === null ? { toast: { text: say("noCategory", lang5), role: "warning" } } : {} };
   },
   async "srv.next"({ state, lang: lang5 }) {
@@ -9411,10 +9443,11 @@ var events = {
   async open(ev) {
     const { route, state } = ev;
     if (route && route.name && route.name !== "main") return null;
-    newHomeSeed();
     forgetTries();
     const answer = { state: { tab: tabOf2(state, route), lang: wantedLang(state), ...bump(state), failed: null } };
     const plain = serverChosen() && tgPlainHome(ev);
+    answer.state.drawn = 1;
+    if (drawn) drawn.opened = true;
     const out = await tgOpen(answer, ev, { id: "vegeta-tv", allowWelcome: plain });
     const offer = plain && ev.device === "phone" && !(out.state.tg && out.state.tg.welcome) && !getStored(PIN_KEY) && put(PIN_KEY, "1");
     return offer ? { ...out, state: { ...out.state, pin: true }, dialog: pinDialog() } : out;
@@ -9433,6 +9466,7 @@ var events = {
   lang({ value, state }) {
     if (!isLang(value)) return null;
     setStored(LANG_KEY, value);
+    drawn = null;
     return { state: { lang: value, cat: null, ...bump(state), failed: null } };
   },
   async retry({ state }) {
@@ -9443,6 +9477,7 @@ var events = {
     const tab = tabOf2(state);
     const lang5 = wantedLang(state);
     forgetTries();
+    drawn = null;
     for (const u of unitsFor(tab, lang5)) {
       const key = memoKey(u);
       if (memo2.has(key) && memo2.get(key).partial) memo2.delete(key);
@@ -9456,7 +9491,6 @@ var events = {
     if (id === "" || id === "all") return { state: { cat: null, ...bump(state) } };
     const lang5 = wantedLang(state);
     await loadOnlyCat(tab, lang5, id);
-    cacheKey = serverKey();
     return { state: { cat: id, ...bump(state) } };
   },
   async more({ state }) {
@@ -9466,7 +9500,6 @@ var events = {
     const m = memo2.get(`${tab}:${lang5}`);
     if (!m || !m.hasMore) return null;
     await loadVodTab(tab, lang5, { offset: m.next });
-    cacheKey = serverKey();
     return { state: { ...bump(state) } };
   },
   async tick({ state }) {
@@ -9485,6 +9518,7 @@ var events = {
         failed[unit] = true;
       }
       console.log("[dbg] unit " + unit + " tab=" + tab + " " + (Date.now() - t1) + "ms" + (failed[unit] ? " FAILED" : ""));
+      if (movedServer()) break;
       const next = pendingUnit({ ...state, failed }, tab);
       if (!next || next === unit) break;
       if (until) {
@@ -9492,8 +9526,9 @@ var events = {
       } else if (unitCost(next) > CHEAP_MS || Date.now() - t0 + unitCost(next) > TICK_BUDGET_MS) break;
       unit = next;
     }
-    cacheKey = serverKey();
-    return { state: { ...bump(state), failed } };
+    const moved = movedServer();
+    syncServer();
+    return { state: { ...bump(state), failed: moved ? null : failed } };
   },
   // Sesión larga: cada 30 min vuelve a pedir el archivo del Inicio (y el feed, si el Inicio sale de él) por si hay uno nuevo.
   // Nunca falla la vista: sin nada nuevo se queda con lo que ya mostraba. Sin nada en pantalla, se intenta todo de nuevo.
@@ -9525,8 +9560,8 @@ var events = {
     if (feed.series) writeTabSnap("series", key, feed.series.slides, feed.series.rows);
     return { state: { ...bump(state) } };
   },
-  openSearch() {
-    return { route: { push: "search" }, state: { sq: "", sstate: null } };
+  openSearch(ev) {
+    return { route: { push: "search" }, state: { sq: "", sstate: null, ...cameFrom({ ...ev, state: ev.state || {} }, "openSearch") } };
   },
   search({ value, route }) {
     const raw = typeof value === "string" ? value : value && typeof value.q === "string" ? value.q : "";
@@ -9551,9 +9586,9 @@ var events = {
     try {
       const out = await searchDetailed({ q }, { budgetMs: 14e3 });
       const raw = out.items.slice(0, 60);
+      syncServer();
       found = { q, raw, enr: 20, items: raw.map(cardOf), partial: out.partial };
       rememberFound(found.items);
-      cacheKey = serverKey();
       return { state: { sstate: "done" } };
     } catch (_) {
       return { state: { sstate: "fail" } };
@@ -9577,17 +9612,20 @@ var events = {
         } catch (_) {
           return { state: { lfail: true } };
         }
+        syncServer();
         liveFound = { q: lq, items: cardsOf(out.items.map(channelCard2)), partial: out.partial };
       }
       return { state: { lq } };
     }
     if (!liveCats2) {
+      let cats;
       try {
-        liveCats2 = await liveCategories();
+        cats = await liveCategories();
       } catch (_) {
         return { state: { lfail: true } };
       }
-      cacheKey = serverKey();
+      syncServer();
+      liveCats2 = cats;
       return { state: { lcat: typeof state.lcat === "string" ? state.lcat : null } };
     }
     const cur = typeof state.lcat === "string" ? state.lcat : liveCats2[0] ? liveCats2[0].id : null;
@@ -9599,6 +9637,7 @@ var events = {
       } catch (_) {
         return { state: { lfail: true } };
       }
+      syncServer();
       liveChans.set(cur, cardsOf(page.items.map(channelCard2)));
     }
     return { state: { lcat: cur } };
@@ -9615,10 +9654,11 @@ var events = {
     liveFound = null;
     return { state: { lfail: null } };
   },
-  go({ arg }) {
-    if (typeof arg === "string" && arg.startsWith("match:")) return { route: { push: "live" }, state: { lcat: null, lq: arg.slice(6), lfail: null } };
-    if (arg === "live") return { route: { push: "live" }, state: { lcat: null, lq: null, lfail: null } };
-    if (arg === "settings") return { route: { push: "settings" }, state: { srv: null, busy: false } };
+  go(ev) {
+    const { arg } = ev, from = () => cameFrom(ev, "go:" + arg);
+    if (typeof arg === "string" && arg.startsWith("match:")) return { route: { push: "live" }, state: { lcat: null, lq: arg.slice(6), lfail: null, ...from() } };
+    if (arg === "live") return { route: { push: "live" }, state: { lcat: null, lq: null, lfail: null, ...from() } };
+    if (arg === "settings") return { route: { push: "settings" }, state: { srv: null, busy: false, ...from() } };
     return null;
   },
   async sstatus() {

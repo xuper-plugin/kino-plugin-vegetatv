@@ -1,7 +1,7 @@
 {
   "id": "vegeta-tv",
   "name": "Vegeta TV",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "apiVersion": 35,
   "entry": "plugin.js",
   "description": "Películas, series y TV en vivo en Vegeta TV.",
@@ -382,6 +382,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "97e9f6717f04be3a245936aaaefb677af0818be932bb04b718b6aa9f2478220b26adc6c137abe93aec9c03fc1d138c2b5f5d9df3bce2f05755d8b12e325f3d0a"
+    "value": "46095d0d55f6cc60c38e6f6aa4e7ed6b5319ff9274615f0244803b81e741f8616104e8a03f7515eb70e5d25c7ad5cbe3185e1954f56a7b5a0820d1919419b307"
   }
 }
