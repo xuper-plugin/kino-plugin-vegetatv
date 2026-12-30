@@ -35,7 +35,7 @@ test("phone + immersive: full screen like MegaVideo (hero 480 edge to edge, floa
   assert.equal(hero.h, 480);
   assert.equal(all(t, (n) => n.key === "menuPill")[0].positioned.top, 32);
   const menu = all(t, (n) => n.key === "menuSheet")[0];
-  assert.deepEqual(all(menu, (n) => n.type === "ListTile").map((n) => n.key), ["menu-home", "menu-movies", "menu-series", "menu-live", "menu-server", "menu-settings"]);
+  assert.deepEqual(all(menu, (n) => n.type === "ListTile").map((n) => n.key), ["menu-home", "menu-movies", "menu-series", "menu-live", "menu-server", "menu-pin", "menu-settings"]);
   assert.equal(all(menu, (n) => n.key === "menu-home")[0].selected, true);
   assert.ok(all(t, (n) => n.key === "searchButton").length === 1 && all(t, (n) => n.key === "liveButton").length === 1);
   assert.equal(all(t, (n) => n.type === "heroCard").length, 0, "the old 200 dp hero card is gone");

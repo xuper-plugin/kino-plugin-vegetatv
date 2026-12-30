@@ -44,6 +44,13 @@ export function channelColor(title) {
 // Una Image no recibe toques: el onTap va en el Stack.
 export const press = (key, box, onTap, children, extra) => ({ type: "Stack", key, positioned: box, onTap, ...extra, children });
 
+/**
+ * Lo que un Scaffold del celular lleva para que Kino guarde el sitio de cada lista por su `key`: solo lo hace bajo una barra
+ * inferior, y esta nunca se dibuja. Sin ella todas comparten posición: un camino abría a la altura donde iba el Inicio.
+ */
+export const PLACES = { bottomNavigationBar: { type: "NavigationBar", key: "places", hidden: true, value: "a",
+  items: ["a", "b"].map((key) => ({ key, icon: "home", label: "Vegeta TV" })) } };
+
 /** Aire de al menos [h] dp: un Spacer solo admite la escala de Kino, así que se apilan. */
 export const space = (key, h) => {
   const children = [];

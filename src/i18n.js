@@ -19,6 +19,7 @@ export const TEXTS = Object.freeze({
   back: ["Atrás", "Back"],
   close: ["Cerrar", "Close"],
   settings: ["Ajustes", "Settings"],
+  pin: ["Agregar a la pantalla de inicio", "Add to home screen"],
   recent: ["Continuar viendo", "Continue watching"],
   featured: ["Destacados", "Featured"],
   menu: ["Menú", "Menu"],

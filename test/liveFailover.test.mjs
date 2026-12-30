@@ -337,6 +337,63 @@ test("a ref listed with no category name ('_') plays its id on the active server
   assert.equal(w.calls.length + w.kino.requests.length, 0);
 });
 
+// ---- los canales del Inicio: famili les anota el mismo canal, ya probado, en otros servidores -------------------------------
+
+const BACKED = DAZN1 + "~" + keyOf(S.C) + ".77," + keyOf(S.Z) + ".88";
+
+test("refs con respaldos: se leen, y sin ellos no cambia nada", () => {
+  assert.deepEqual(parseLiveRef(BACKED), { ...parseLiveRef(DAZN1), alts: [{ k: keyOf(S.C), id: "77" }, { k: keyOf(S.Z), id: "88" }], weak: false });
+  assert.deepEqual(parseLiveRef(DAZN1 + "~!" + keyOf(S.C) + ".77~f"), { ...parseLiveRef(DAZN1), alts: [{ k: keyOf(S.C), id: "77" }], weak: true, full: true });
+  for (const junk of ["~", "~x", "~.5", "~abc.", "~abc.x,"]) assert.deepEqual(parseLiveRef(DAZN1 + junk), parseLiveRef(DAZN1), junk);
+});
+
+test("con respaldos no se insiste: al primer fallo sigue otro servidor, con una sola pregunta", async () => {
+  const w = world();
+  assert.equal(serverOf(await w.fo.resolve(BACKED)), S.A1);
+  assert.equal(w.kino.requests.length + w.calls.length, 0, "abrir no pregunta nada");
+  at(w, 12);
+  let out = await w.fo.resolve(BACKED);
+  assert.deepEqual([serverOf(out), idOf(out)], [S.C, "77"]);
+  assert.deepEqual([w.probes.map((p) => p.name), w.calls.length], [["C"], 0]);
+  at(w, 15);
+  out = await w.fo.resolve(BACKED);
+  assert.deepEqual([serverOf(out), idOf(out)], [S.Z, "88"], "y si ese tampoco, el siguiente");
+});
+
+test("un respaldo que rechaza se salta en el mismo intento, y uno que este aparato no conoce no cuenta", async () => {
+  const w = world({ probe: { C: "407" } });
+  await w.fo.resolve(BACKED);
+  at(w, 12);
+  assert.equal(serverOf(await w.fo.resolve(BACKED)), S.Z);
+  const lost = DAZN1 + "~nadie.5";
+  const v = world({ panels: false });
+  await v.fo.resolve(lost);
+  at(v, 12);
+  assert.equal(serverOf(await v.fo.resolve(lost)), S.A1, "sin a dónde ir, sigue el suyo");
+});
+
+test("si en famili no abrió, empieza por el respaldo; y si ninguno sirve, por el suyo", async () => {
+  const weak = BACKED.replace(DAZN1 + "~", DAZN1 + "~!");
+  const w = world();
+  const out = await w.fo.resolve(weak);
+  assert.deepEqual([serverOf(out), idOf(out)], [S.C, "77"]);
+  assert.equal(serverOf(await world({ probe: { C: 509, Z: "timeout" } }).fo.resolve(weak)), S.A1);
+});
+
+test("pasar a pantalla completa no es un fallo: sigue en el servidor donde se estaba viendo", async () => {
+  const w = world();
+  await w.fo.resolve(BACKED);
+  at(w, 5);
+  assert.equal(serverOf(await w.fo.resolve(BACKED + "~f")), S.A1);
+  assert.equal(w.kino.requests.length, 0);
+  const v = world();
+  await v.fo.resolve(BACKED);
+  at(v, 12);
+  await v.fo.resolve(BACKED); // pasó a C
+  at(v, 5);
+  assert.equal(serverOf(await v.fo.resolve(BACKED + "~f")), S.C);
+});
+
 test("a bare ref plays on the active server only, even in a chain", async () => {
   const w = world({ probe: { A1: 509 } });
   for (let i = 0; i < 4; i++) { const out = await w.fo.resolve("live:201583"); assert.equal(serverOf(out), S.A1); at(w, 3); }

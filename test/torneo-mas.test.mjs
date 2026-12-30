@@ -78,7 +78,7 @@ test("cada evento con su argumento", () => {
   assert.ok(events(mas.storySection(ctx, T), "tPath").includes("1241"));
   assert.ok(events(mas.storySection(ctx, T), "tPath").includes("9485"));
   assert.deepEqual(events(mas.catchSection(ctx, T), "tAnime"), ["", "peleas", "fantasia", "deportes", "peliculas"]);
-  assert.deepEqual(events(mas.liveSection(ctx, T), "tChannel"), ["0", "1", "2", "3", "4"]);
+  assert.deepEqual(events(mas.liveSection(ctx, T, { tChannel: 0 }), "tChannel"), ["0", "1", "2", "3", "4"]);
   assert.deepEqual(events(mas.liveSection(ctx, T), "go"), ["match:Liga Portugal", "match:Liga Portugal", "match:Liga Portugal"]);
   const album = mas.albumSection(ctx, T);
   assert.equal(events(album, "tPath").length, 9);
@@ -164,6 +164,16 @@ test("en vivo: el video solo con ctx.video y canal elegido, y nunca más de uno"
   assert.equal(videos(ctx, { tChannel: 99 }).length, 0);
   assert.deepEqual(videos(ctx, { tChannel: "1" }).map((v) => [v.key, v.source]), [["live-video", { ref: "live:2002:ts" }]]);
   assert.deepEqual(check(mas.liveSection(ctx, T, { tChannel: 1 })), []);
+});
+
+test("en vivo: la cancha y su botón arrancan el canal marcado; sin video en la pantalla, lo abren completo", () => {
+  world();
+  const taps = (c, state) => all(mas.liveSection(c, T, state)).filter((n) => ["live-start", "live-go"].includes(n.key)).map((n) => n.onTap);
+  assert.deepEqual(taps(ctx, {}), [{ event: "tChannel", arg: "0" }, { event: "tChannel", arg: "0" }]);
+  assert.deepEqual(taps(ctx, { tChannel: 1 }), [], "ya está puesto");
+  const full = all(mas.liveSection(ctx, T, { tChannel: 1 })).find((n) => n.key === "live-full").onTap;
+  assert.deepEqual(taps({ ...ctx, video: false }, { tChannel: 1 }), [full, full]);
+  assert.equal(full.go.play.ref, "live:2002:ts~f", "pasar a completa no cuenta como un corte");
 });
 
 test("anime con una ficha elegida: fila de afiches en vez de la página", () => {
@@ -262,7 +272,7 @@ test("al final queda aire para la barra del teléfono", () => {
   installKino();
   const air = (node) => node.children.reduce((a, s) => a + s.h, 0);
   assert.equal(air(page().items.at(-1)), 112);
-  for (const t of [caminoView(phone, camino(), {}, []), albumView(phone, T, {}).body.children[1], servidoresView(phone, lista, () => null).body.children[1]]) {
+  for (const t of [caminoView(phone, camino(), {}, []), albumView(phone, T, {}).body.children[1].children[0], servidoresView(phone, lista, () => null).body.children[1]]) {
     assert.equal(air((t.body || t).items.at(-1)), 64);
   }
 });

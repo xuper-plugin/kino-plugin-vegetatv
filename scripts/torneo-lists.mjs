@@ -78,7 +78,7 @@ export const CHANNELS = [
   [/\brcn\b/i, "RCN"],
   [/\blas\s*estrellas\b/i, "Las Estrellas"],
   [/\bazteca\b/i, "TV Azteca"],
-  [/\bhbo\b/i, "HBO", false, /family|\b2\b|plus|\+|signature|\bpop\b|xtreme|mundi|comedy/i],
+  [/\bhbo\b/i, "HBO", false, /family|\b2\b|plus|\+|signature|\bpop\b|xtreme|mundi|comedy|avances/i],
   [/\bcartoon\s*network\b/i, "Cartoon Network"],
   [/\bamc\b/i, "AMC", false, /break/i],
   [/\bdiscovery\b/i, "Discovery", false, /h\s*&\s*h|home|\bid\b|investigation|kids|familia|turbo|science|theater|world/i],

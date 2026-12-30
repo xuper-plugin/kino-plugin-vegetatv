@@ -63,6 +63,27 @@ test("los tramos empalman y siguen la serpiente del dibujo", () => {
   assert.deepEqual(roadPlan(10, 3).stops.map((s) => s.y), [62, 184, 306, 454, 618, 740, 862, 984, 1106, 1228]);
 });
 
+test("en el celular cada visita es otra lista, bajo la barra oculta que le guarda el sitio; la TV va sin ella", () => {
+  installKino();
+  const t = caminoView({ ...phone, visit: 3 }, camino(5), {}, otros);
+  valid(t);
+  assert.deepEqual([t.body.type, t.body.key, t.bottomNavigationBar.hidden], ["ListView", "camino-3", true]);
+  assert.equal(caminoView(tv, camino(5), {}, otros).bottomNavigationBar, undefined);
+});
+
+test("un nombre largo en la parada actual va más chico y más abajo: no pisa el tramo que llega", () => {
+  installKino();
+  const panelOf = (title) => {
+    const c = camino(5);
+    c.stops[0] = { ...c.stops[0], title };
+    const nodes = all(caminoView(phone, c, {}, otros));
+    return { style: nodes.find((n) => n.text === title && n.maxLines === 2).style, top: parseFloat(nodes.find((n) => n.key === "play").positioned.top) };
+  };
+  const short = panelOf("Rocky"), long = panelOf("Contacto Sangriento");
+  assert.deepEqual([short.style, long.style], ["h3", "h4"]);
+  assert.ok(long.top > short.top);
+});
+
 test("la pregunta sale solo para la parada pendiente de ese camino", () => {
   installKino();
   const c = camino(10);

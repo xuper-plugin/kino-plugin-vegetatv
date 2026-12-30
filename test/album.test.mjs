@@ -61,6 +61,16 @@ test("pestaña vacía no sale; la carta completa es dorada; con 90 sagas salen 6
   }
 });
 
+// Kino solo guarda el sitio de una lista que cuelga de una Column (o del Scaffold), no de un Stack.
+test("en el celular el álbum guarda su sitio: su lista va en una Column, con una key por visita", () => {
+  installKino();
+  const t = albumView({ ...phone, visit: 2 }, torneo, {});
+  valid(t);
+  const frame = t.body.children.at(-1);
+  assert.deepEqual([frame.type, frame.children[0].type, frame.children[0].key, t.bottomNavigationBar.hidden], ["Column", "ListView", "al-list-2", true]);
+  assert.equal(albumView(tv, torneo, {}).bottomNavigationBar, undefined);
+});
+
 test("en la TV, al volver de un camino el foco va a su carta", () => {
   const start = (state) => all(albumView(tv, torneo, state)).filter((n) => n.autofocus).map((n) => n.key);
   const temas = torneo.cartas.filter((c) => !torneo.estudios.includes(c.id));

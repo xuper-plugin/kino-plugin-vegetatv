@@ -17,13 +17,14 @@ import { fetchMatches, matchQuery } from "./football.js";
 import { refreshTorneo, readTorneo, resetTorneo, loadCaminos, caminoOf, countsOf, allSagas } from "./torneo.js";
 import { markSeen, unmarkFrom, pending, setPending, clearPending } from "./vistas.js";
 import { phoneCaps, menuSheet } from "./phoneView.js";
-import { countNodes, lighter } from "./ui/scene.js";
+import { PLACES, countNodes, lighter } from "./ui/scene.js";
 import { torneoPhone } from "./ui/torneo.js";
 import { torneoMas } from "./ui/torneoMas.js";
 import { torneoTv } from "./ui/torneoTv.js";
 import { caminoView } from "./ui/camino.js";
 import { albumView } from "./ui/album.js";
 import { servidoresView } from "./ui/servidores.js";
+import { PIN_OFF, pinDialog } from "./ui/acceso.js";
 
 // The views of the "torneo" Home, replaceable by the tests (they check what each one is given, not its drawing).
 export const VIEWS = { torneoPhone, torneoMas, torneoTv, caminoView, albumView, servidoresView };
@@ -63,6 +64,7 @@ try {
 } catch (_) { /* kino congelado: sin log de peticiones */ }
 
 const TAB_KEY = "browseTab";
+const PIN_KEY = "pin1";
 const LANG_KEY = "browseLang";
 const HIST_KEY = "searchHist:v1";
 const HIST_MAX = 24;
@@ -662,6 +664,7 @@ function viewCtx(c) {
   return {
     en: c.lang === "en", tv: c.device === "tv", insets: phoneCaps(c.caps, c.insets).insets, server: cat.serverNow(),
     caps: Array.isArray(c.caps) ? c.caps : [], recent: recentCards || [], matches: matchList || [], video,
+    visit: (c.route && c.route.params && c.route.params.v) || 0,
   };
 }
 
@@ -681,9 +684,13 @@ function openedBy(n, out = new Set()) {
 function withCards(tree, cards) {
   const items = [...new Map(cards.map((x) => [identity(x), x])).values()]
     .map((x) => cardOf({ ...x, year: x.year ? String(x.year) : "", ids: x.ids || (x.tmdb ? { tmdb: x.tmdb } : null) }));
-  if (!items.length) return tree;
+  return items.length ? withLast(tree, { type: "titleRail", key: "title-cards", title: "Vegeta TV", hidden: true, items }) : tree;
+}
+
+/** [tree] with [node], which draws nothing, at the end of its body. */
+function withLast(tree, node) {
   const body = tree.body, slot = body.items ? "items" : "children";
-  return { ...tree, body: { ...body, [slot]: [...(body[slot] || []), { type: "titleRail", key: "title-cards", title: "Vegeta TV", hidden: true, items }] } };
+  return { ...tree, body: { ...body, [slot]: [...(body[slot] || []), node] } };
 }
 
 function withHomeCards(tree, t) {
@@ -700,7 +707,7 @@ function torneoScreen(c, data, state) {
   if (vctx.tv) return tgDecorate({ ...withHomeCards(VIEWS.torneoTv(vctx, data, state), data), ...timer }, c);
   let shown = data, more = VIEWS.torneoMas(vctx, data, state);
   for (;;) {
-    const tree = tgDecorate(withHomeCards({ type: "Scaffold", immersive: true, ...timer, body: VIEWS.torneoPhone(vctx, shown, state, more) }, data), c);
+    const tree = tgDecorate(withHomeCards({ type: "Scaffold", immersive: true, ...PLACES, ...timer, body: VIEWS.torneoPhone(vctx, shown, state, more) }, data), c);
     if (countNodes(tree) <= NODE_BUDGET) return tree;
     // Over the budget: first fewer episodes and sagas, then the last sections go.
     if (shown === data) { shown = lighter(data); more = VIEWS.torneoMas(vctx, shown, state); continue; }
@@ -768,7 +775,8 @@ export async function screen(ctx) {
       try { appVersion = typeof kino.appVersion === "string" ? kino.appVersion : ""; } catch (_) { appVersion = ""; }
       return settingsView({ srv: state.srv || null, busy: state.busy === true, pluginVersion: PLUGIN_VERSION, appVersion, device: c.device });
     }
-    return mainView({ ...c, state });
+    const tree = mainView({ ...c, state });
+    return state.pin ? withLast(tree, PIN_OFF) : tree;
   } catch (_) {
     return { type: "Column", padding: 16, children: [{ type: "settings", key: "classicForm" }] };
   }
@@ -884,6 +892,11 @@ const MORE = [
 
 // What opened a route, by the route it was on: on a TV, coming back puts the focus there (state.back, read by the views).
 const cameFrom = ({ state, route }, what) => ({ back: { ...state.back, [(route && route.name) || "main"]: what } });
+// Cada visita lleva su número: abre su lista arriba, y al volver a ella está donde iba (PLACES, scene.js).
+const visit = (ev, name, params, what) => {
+  const v = (ev.state.visit || 0) + 1;
+  return { route: { push: name, params: { ...params, v } }, state: { cfail: null, visit: v, ...cameFrom(ev, what) } };
+};
 const indexOf = ({ arg, value }) => Number(arg ?? value);
 const pickState = (name) => (ev) => (indexOf(ev) >= 0 ? { state: { [name]: indexOf(ev) } } : null);
 const textState = (name) => ({ arg, value }) => ({ state: { [name]: String(arg ?? value) } });
@@ -919,13 +932,13 @@ const events = {
     return { state: { tDuel: cur.next < t.duelo.length ? { ...cur, [other]: cur.next, next: cur.next + 1 } : { ...cur, win: cur[side] } } };
   },
   tDuelAgain() { return { state: { tDuel: TORNEO_STATE().tDuel } }; },
-  tPath(ev) { const id = String(ev.arg ?? ev.value); return { route: { push: "path", params: { id } }, state: { cfail: null, ...cameFrom(ev, "tPath:" + id) } }; },
-  tAlbum(ev) { return { route: { push: "album" }, state: { cfail: null, ...cameFrom(ev, "tAlbum") } }; },
+  tPath(ev) { const id = String(ev.arg ?? ev.value); return visit(ev, "path", { id }, "tPath:" + id); },
+  tAlbum(ev) { return visit(ev, "album", {}, "tAlbum"); },
   tServers(ev) { return { route: { push: "servers" }, state: cameFrom(ev, "tServers") }; },
   // A pop-up menu, not a sheet: Kino closes it on the tap (an answer's sheet stays open over what the tap does).
   tMenu() {
     const items = menuSheet("home").children[0].items.map((t) => ({
-      label: t.title, labelEn: t.titleEn, icon: t.selected ? "check" : t.leading.icon, onTap: { event: t.onTap.event === "openServers" ? "tServers" : t.onTap.event, ...(t.onTap.arg ? { arg: t.onTap.arg } : {}) },
+      label: t.title, labelEn: t.titleEn, icon: t.selected ? "check" : t.leading.name, onTap: t.onTap.go ? { go: t.onTap.go } : { event: t.onTap.event === "openServers" ? "tServers" : t.onTap.event, ...(t.onTap.arg ? { arg: t.onTap.arg } : {}) },
     }));
     return { menu: { title: "Vegeta TV", items } };
   },
@@ -1002,7 +1015,11 @@ const events = {
     newHomeSeed(); // cada entrada reordena el Home, para que no se vea igual que la vez anterior
     const answer = { state: { tab: tabOf(state, route), lang: wantedLang(state), ...bump(state), failed: null } };
     // The owner's Telegram switch: its welcome only on a plain opening with a server chosen (not under the first-run gates)
-    return tgOpen(answer, ev, { id: "vegeta-tv", allowWelcome: serverChosen() && tgPlainHome(ev) });
+    const plain = serverChosen() && tgPlainHome(ev);
+    const out = await tgOpen(answer, ev, { id: "vegeta-tv", allowWelcome: plain });
+    // El acceso directo se ofrece una sola vez, en el celular; si toca la bienvenida de Telegram, en la entrada siguiente.
+    const offer = plain && ev.device === "phone" && !(out.state.tg && out.state.tg.welcome) && !getStored(PIN_KEY) && put(PIN_KEY, "1");
+    return offer ? { ...out, state: { ...out.state, pin: true }, dialog: pinDialog() } : out;
   },
   tgJoin(ev) { return tgHandle(ev); },
   tab({ value, arg, state, device, caps }) {

@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { normTitle, matchIndex, pick, markDup, cleanPoster, channelsOf, ponteLight, buildTorneo, buildSagas, pageHash, weight, run } from "../scripts/gen-torneo.mjs";
+import { normTitle, matchIndex, pick, markDup, cleanPoster, channelsOf, backChannels, ponteLight, buildTorneo, buildSagas, pageHash, weight, run } from "../scripts/gen-torneo.mjs";
+import { parseLiveRef } from "../src/liveFailover.js";
 import { SAGAS } from "../scripts/torneo-lists.mjs";
 import { keyOf } from "../src/panels.js";
 import { openFeed } from "../scripts/feed-set.mjs";
@@ -103,6 +104,35 @@ test("canales: nombre fijo por marca, letras raras incluidas", () => {
   assert.deepEqual(got.map((c) => c.title), ["ESPN 2", "Fox Sports 2", "Win Sports", "Caracol", "Las Estrellas", "TV Azteca", "HBO", "Discovery"]);
   assert.equal(got.find((c) => c.title === "HBO").s.name, "HBO HD");
   assert.deepEqual(channelsOf([{ name: "AMC", category_id: "1" }, { name: "Disney Channel HD", category_id: "1" }, { name: "Cartoon Network", category_id: "1" }], new Map()).map((c) => c.title), ["Cartoon Network", "AMC", "Disney Channel"]);
+});
+
+test("canales: cada uno se prueba dos veces y lleva hasta tres servidores donde el mismo abrió las dos", async () => {
+  const S = Object.fromEntries(["a", "b", "c", "d", "e", "f"].map((k) => [k, { url: `http://${k}.example`, username: "usu", password: "cla" }]));
+  const canal = (id, title) => ({ id: "live-" + id, ref: `live:${id}~7~co~co._.x`, title });
+  const homes = () => new Map(Object.entries({ a: [canal(1, "ESPN"), canal(2, "Caracol"), canal(3, "HBO")], b: [canal(4, "ESPN 1"), canal(5, "Caracol")], c: [canal(6, "ESPN")], d: [canal(7, "ESPN")], e: [canal(8, "ESPN")], f: [canal(9, "ESPN")] })
+    .map(([k, canales]) => [k, { canales }]));
+  const asked = {}, busy = {};
+  // 2 y 3 no abren nunca (uno da una página, el otro un trozo vacío); 6 abre solo la segunda vez.
+  const fetch = async (url) => {
+    const u = new URL(url), k = u.hostname[0], id = u.pathname.split("/").pop().split(".")[0];
+    assert.ok(!busy[k], "un canal a la vez por cuenta"); busy[k] = true; await new Promise((ok) => setTimeout(ok, 1)); busy[k] = false;
+    if (id.startsWith("trozo")) return new Response(id === "trozo3" ? "" : "video");
+    asked[id] = (asked[id] || 0) + 1;
+    return new Response(id === "2" || (id === "6" && asked[id] === 1) ? "<html>" : `#EXTM3U\n#EXTINF:5,\ntrozo${id}.ts\n`);
+  };
+  const h = homes();
+  await backChannels(h, new Map(Object.entries(S)), { fetch });
+  const refs = Object.fromEntries([...h].map(([k, t]) => [k, t.canales.map((c) => c.ref.split("~").slice(4).join("~"))]));
+  assert.deepEqual(refs, {
+    a: ["b.4,d.7,e.8", "!b.5"], // HBO no abre aquí y nadie más lo tiene: no sale
+    b: ["d.7,e.8,f.9", ""], c: ["d.7,e.8,f.9"], d: ["e.8,f.9,a.1"], e: ["f.9,a.1,b.4"], f: ["a.1,b.4,d.7"],
+  });
+  assert.ok(Object.values(asked).every((n) => n === 2));
+  assert.deepEqual(parseLiveRef(h.get("a").canales[1].ref).alts, [{ k: "b", id: "5" }], "lo que lee el plugin");
+  // Si no abre ninguno en ninguna parte, el problema es de aquí: se quedan todos.
+  const down = homes();
+  await backChannels(down, new Map(Object.entries(S)), { fetch: async () => { throw new Error("sin red"); } });
+  assert.deepEqual([...down], [...homes()]);
 });
 
 test("ponte.light: claro por encima de 140, medido una vez por foto", async () => {
@@ -292,6 +322,7 @@ function world() {
     const u = new URL(String(url?.href || url));
     if (u.pathname.endsWith("bootstrap.php")) return json({ ok: true, servers_text: `https://${HOST}/player_api.php?username=${USER}&password=${PASS}` });
     if (u.pathname.endsWith("player_api.php")) return json(panel(u.searchParams));
+    if (u.pathname.startsWith("/live/")) return new Response(u.pathname.endsWith(".m3u8") ? "#EXTM3U\n#EXTINF:5,\n1.ts" : "video");
     if (u.hostname === "api.themoviedb.org") { const d = tmdb(u); return d ? json(d) : json({}, 404); }
     return json({}, 404);
   };

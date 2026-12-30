@@ -22,7 +22,7 @@ test("30 long servers plus the chosen key fit the never-evicted servers class", 
 
 test("the classes: the person's choices, health, panels, accounts and the live switch are kept; avail has its own budget", () => {
   installKino();
-  for (const [k, c] of [["srvChosen:v1", "prefs"], ["browseTab", "prefs"], ["browseLang", "prefs"], ["seed:v1", "prefs"], ["health:v1", "health"], ["panels:v1", "panels"], ["acct:v1", "acct"], ["live:v1", "live"], ["avail:v1", "avail"]]) assert.equal(classOf(k), c, k);
+  for (const [k, c] of [["srvChosen:v1", "prefs"], ["browseTab", "prefs"], ["browseLang", "prefs"], ["seed:v1", "prefs"], ["pin1", "prefs"], ["health:v1", "health"], ["panels:v1", "panels"], ["acct:v1", "acct"], ["live:v1", "live"], ["avail:v1", "avail"]]) assert.equal(classOf(k), c, k);
   for (const c of ["prefs", "health", "panels", "acct", "live", "servers"]) assert.equal(CLASSES[c].keep, true, c);
   assert.notEqual(CLASSES.avail.keep, true, "avail is a cache");
 });

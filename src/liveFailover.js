@@ -23,13 +23,25 @@ const MAX_PER_CHANNEL = 12;            // extra requests per channel per 10 min,
 const STICKY_KEY = "live:v1";
 const UA = "Mozilla/5.0 (compatible; VegetaTVCache/2.0)";
 
+// What follows an enriched ref's four parts (older versions ignore it): `<server key>.<id>,…`, the same channel on other
+// servers where it was seen playing (famili tests them; "!" first: it did not play on its own), and `f`, full screen.
+function extrasOf(segs) {
+  const out = {};
+  for (const s of segs) {
+    if (s === "f") { out.full = true; continue; }
+    const alts = s.replace(/^!/, "").split(",").map((x) => /^([a-z0-9]+)\.(\d+)$/.exec(x)).filter(Boolean).map(([, k, id]) => ({ k, id }));
+    if (alts.length) { out.alts = alts; out.weak = s[0] === "!"; }
+  }
+  return out;
+}
+
 /** `live:<id>~<catId>~<catTok>~<tok>` (an enriched ref, identical for every account of a panel) or a bare `live:<id>`. */
 export function parseLiveRef(ref) {
   const s = String(ref || "");
   if (!s.startsWith("live:")) return null;
   const segs = s.slice(5).split("~");
   if (!/^\d+$/.test(segs[0])) return null;
-  if (segs.length >= 4 && /^\d+$/.test(segs[1])) return { id: segs[0], catId: segs[1], catTok: segs[2], tok: segs[3], bare: false };
+  if (segs.length >= 4 && /^\d+$/.test(segs[1])) return { id: segs[0], catId: segs[1], catTok: segs[2], tok: segs[3], bare: false, ...extrasOf(segs.slice(4)) };
   return { id: segs[0], catId: "", catTok: "", tok: "", bare: true };
 }
 
@@ -75,7 +87,7 @@ export const isBad = (v) => v === "refused" || v === "dead" || v === "missing" |
 export function createLiveFailover(deps) {
   const now = () => deps.now();
   const plays = new Map();      // "<panel>|<id>" -> { count, moved: { k, id, a, at }, tried, triedPanels, spent, bad }
-  let lastLive = null;          // { key, at } of the last live resolve: a chain is consecutive resolves of one channel
+  let lastLive = null;          // { key, full, at } of the last live resolve: a chain is consecutive resolves of one channel
   const refused = new Map();    // server key -> ts: a probe blamed the account (refused, dead), for every channel
   const preferred = new Map();  // panel -> { k, ts }: the last account that passed a probe there
   const verified = new Map();   // "<server key>|<panel>" -> ts: the account lists the channel under the same id and name
@@ -272,9 +284,10 @@ export function createLiveFailover(deps) {
     return { foreign: true, sure };
   }
 
-  function chainState(pkey, t0) {
+  // [full]: the channel went from a preview to full screen, which is no reopen after a cut.
+  function chainState(pkey, t0, full) {
     const prev = lastLive;
-    lastLive = { key: pkey, at: t0 };
+    lastLive = { key: pkey, full, at: t0 };
     let st = plays.get(pkey);
     if (st) plays.delete(pkey);
     else {
@@ -286,7 +299,7 @@ export function createLiveFailover(deps) {
     }
     plays.set(pkey, st);
     trim(plays, 64);
-    const chained = !!prev && prev.key === pkey && t0 - prev.at <= CHAIN_GAP_MS;
+    const chained = !!prev && prev.key === pkey && prev.full === full && t0 - prev.at <= CHAIN_GAP_MS;
     st.count = chained ? st.count + 1 : 1;
     if (!chained) { st.tried.clear(); st.triedPanels.clear(); }
     st.spent = st.spent.filter((ts) => t0 - ts < STICKY_MS);
@@ -305,6 +318,19 @@ export function createLiveFailover(deps) {
       const sure = membersOf(P, map, now(), VERIFIED_MS).filter((k) => k !== ak && fresh(verified.get(k + "|" + P), VERIFIED_MS))
         .map((k) => byKey.get(k)).filter(ok).sort(rank);
       if (sure.length) return { srv: sure[0], id: r.id };
+    }
+    return null;
+  }
+
+  // The servers the ref names that this device can still try, in order.
+  const backupsOf = (st, r, byKey) => (r.alts || []).filter(({ k }) => {
+    const s = byKey.get(k);
+    return s && !st.tried.has(k) && usable(s, now()) && !isRefused(k) && !isBadFor(st, k);
+  });
+  async function toBackup(ctx, st, r, byKey) {
+    for (const { k, id } of backupsOf(st, r, byKey)) {
+      st.tried.add(k);
+      if (isGood(await probe(ctx, byKey.get(k), id))) return { srv: byKey.get(k), id };
     }
     return null;
   }
@@ -419,7 +445,7 @@ export function createLiveFailover(deps) {
       const m = hit && fresh(hit.ts, NAME_MS) ? hit : await byName(ctx, active, r);
       if (m) {
         nameHits.set(fk, { ...m, k: keyOf(active), ts: hit && hit.ts ? hit.ts : now() });
-        r = { id: m.id, catId: m.catId, catTok: categoryTok(m.catName), tok: r.tok, bare: false };
+        r = { ...r, id: m.id, catId: m.catId, catTok: categoryTok(m.catName) };
       } else if (where.sure) throw deps.notFound();
       where = { srv: active };
     }
@@ -427,7 +453,7 @@ export function createLiveFailover(deps) {
     const ok = keyOf(origin);
     const P = panelOf(ok, map) || "k:" + ok;
     const pkey = P + "|" + r.id;
-    const st = chainState(pkey, t0);
+    const st = chainState(pkey, t0, !!r.full);
     st.spent.push(...ctx.st.spent);
     ctx.st = st;
 
@@ -442,14 +468,22 @@ export function createLiveFailover(deps) {
     let curBad = !cur;
     let blamed = !cur && isRefused(ok); // no start account because the channel's own account refuses everything
     if (cur) {
+      // With servers seen playing it there is no insisting on this one: the first repeat leaves, or the opening does when it
+      // did not play here. (A preview gives up after three opens of 10 s each.)
+      const leave = backupsOf(st, r, byKey).length > 0 && (R > 1 || (r.weak && cur.srv === origin));
+      if (leave) {
+        if (R > 1) st.bad.set(keyOf(cur.srv), now());
+        const b = await toBackup(ctx, st, r, byKey);
+        if (b) return answer(st, b, P, r, pkey, byKey, map, rank, keyOf(active));
+      }
       if (R === 1 && !cur.recheck) return answer(st, cur, P, r, pkey, byKey, map, rank, null);
-      if (R <= 2) {
+      if (R <= 2 && !leave) {
         // R2 (one repeat: maybe the preheat, maybe the first reopen) or a known-refusing account: re-check only.
         const v = await probe(ctx, cur.srv, cur.id);
         if (!isBad(v)) return answer(st, cur, P, r, pkey, byKey, map, rank, null);
         curBad = true;
         blamed = v === "refused" || v === "dead";
-      } else {
+      } else if (R > 1) {
         // R3+: this stream keeps dying there (its source, or an edge we cannot see) though nothing blamed the account: only
         // this channel leaves it; the person's other channels and Kino's preheat stay.
         st.bad.set(keyOf(cur.srv), now());

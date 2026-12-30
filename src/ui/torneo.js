@@ -56,8 +56,8 @@ function topBar(ctx, H) {
   const s = ctx.server;
   const flag = s && /^[a-z]{2}$/.test(s.flag || "") ? [pic(`https://flagcdn.com/w80/${s.flag}.png`, "12:7", { key: "srv-flag", w: 24 })] : [];
   return [
-    pic(LOGO_DATA, "38:42", { key: "brand", positioned: p(12, 11 + top, 38, 42) }),
-    letter(ctx, "L_BRAND", 56, 21 + top, 22, 412, H),
+    pic(LOGO_DATA, "1:1", { key: "brand", positioned: p(14, 11 + top, 42, 42) }),
+    letter(ctx, "L_BRAND", 63, 21 + top, 22, 412, H),
     { type: "IconButton", key: "search", icon: "search", ...twin("search", "labelText"), onPressed: "openSearch", positioned: p(260, 10 + top, 44, 44) },
     press("menu", p(308, 8 + top, 48, 48), event("tMenu"),
       [art("ICON_MENU", lang(ctx), { alt: "Menú", altEn: "Menu", positioned: place(12, 12, 24, 24, 48, 48) })]),
@@ -77,7 +77,7 @@ function bars(e) {
   const out = [];
   if (e.nota > 0) out.push(["nota", "Nota", "Score", e.nota * 10, e.nota.toFixed(1), e.nota.toFixed(1)]);
   if (e.fama > 0) out.push(["fama", "Fama", "Rank", 104 - 4 * e.fama, `n.º ${e.fama}`, `#${e.fama}`]);
-  if (e.min > 0) out.push(["dura", "Dura", "Runtime", e.min / 1.8, duration(e.min), duration(e.min)]);
+  if (e.min > 0) out.push(["dura", "Dura", "Length", e.min / 1.8, duration(e.min), duration(e.min)]);
   return out;
 }
 

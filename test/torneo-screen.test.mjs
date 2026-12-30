@@ -180,16 +180,17 @@ test("eventos de solo estado y el duelo", async () => {
 test("rutas y menú", async () => {
   const w = await world();
   await w.load();
-  assert.deepEqual((await w.ev("tPath", { arg: "torneos" })).route, { push: "path", params: { id: "torneos" } });
-  assert.deepEqual((await w.ev("tAlbum")).route, { push: "album" });
+  assert.deepEqual((await w.ev("tPath", { arg: "torneos" })).route, { push: "path", params: { id: "torneos", v: 1 } });
+  assert.deepEqual((await w.ev("tAlbum")).route, { push: "album", params: { v: 2 } });
   assert.deepEqual((await w.ev("tServers")).route, { push: "servers" });
   // lo que abrió cada ruta, por la ruta donde estaba: al volver, la TV pone ahí el foco
   assert.deepEqual((await w.ev("tPath", { arg: "torneos" })).state.back, { main: "tPath:torneos" });
   assert.deepEqual((await w.ev("tPath", { arg: "x", route: { name: "album" }, state: { back: { main: "tAlbum" } } })).state.back, { main: "tAlbum", album: "tPath:x" });
   const menu = await w.ev("tMenu");
-  assert.deepEqual(menu.menu.items.map((i) => [i.onTap.event, i.onTap.arg]), [["tab", "home"], ["tab", "movies"], ["tab", "series"], ["tab", "live"], ["tServers", undefined], ["go", "settings"]]);
+  assert.deepEqual(menu.menu.items.map((i) => [i.onTap.event, i.onTap.arg]), [["tab", "home"], ["tab", "movies"], ["tab", "series"], ["tab", "live"], ["tServers", undefined], [undefined, undefined], ["go", "settings"]]);
+  assert.deepEqual(menu.menu.items[5].onTap, { go: { addShortcut: true } }, "directo, sin pasar por el plugin");
   assert.equal(menu.menu.items[0].icon, "check");
-  assert.ok(menu.menu.items.every((i) => i.label && i.labelEn));
+  assert.ok(menu.menu.items.every((i) => i.label && i.labelEn && i.icon));
   assert.deepEqual(checkScreenAnswer(menu, "es", { apiVersion: 36 }).dropped, []);
   assert.equal((await w.ev("openSearch")).route.push, "search");
   await w.view(PHONE, { name: "servers", params: {} });
@@ -197,6 +198,59 @@ test("rutas y menú", async () => {
   assert.equal(ctx.server.n, 1);
   assert.equal(list.items.length, 2);
   assert.equal(countsFor(list.items[0]), null);
+});
+
+test("acceso directo: la ventana sale una sola vez, en el celular, y sus botones no pasan por el plugin", async () => {
+  const w = await world();
+  const out = await w.ev("open");
+  assert.deepEqual(checkScreenAnswer(JSON.parse(JSON.stringify(out)), "es", { apiVersion: 36 }).dropped, []);
+  assert.equal(out.dialog.title, "Agrega Vegeta TV a tu pantalla de inicio");
+  // Una respuesta llega detrás de lo que esté cargando y Kino la descarta a los 5 s: por eso el botón va directo.
+  const taps = [];
+  JSON.stringify(out.dialog, (k, x) => { if (k === "onTap") taps.push(x); return x; });
+  assert.deepEqual(taps.map((t) => [t.event, t.go]), [[undefined, { addShortcut: true }], [undefined, undefined]]);
+  // Los dos cierran: abrir una ventana declarada quita la de la respuesta. Tiene que estar en lo que se dibuja debajo.
+  const off = taps[0].ui[0].open;
+  for (const t of taps) assert.deepEqual(t.ui, [{ open: off }, { close: off }]);
+  const v = await w.load();
+  assert.equal(v.body.items.at(-1).key, off);
+  assert.deepEqual(checkScreenTree(JSON.parse(JSON.stringify(v)), "es", undefined, { apiVersion: 36 }).dropped, []);
+
+  assert.equal((await w.ev("open")).dialog, undefined, "ya se ofreció");
+  const again = await fresh("screen.js");
+  assert.equal((await again.screenEvent({ name: "open", state: {}, route: { name: "main", params: {} }, ...PHONE })).dialog, undefined, "tampoco al volver otro día");
+});
+
+test("acceso directo: ni en la TV, ni sin servidor, ni con un enlace, ni con la bienvenida de Telegram; y ahí no se gasta", async () => {
+  const w = await world();
+  assert.equal((await w.ev("open", {}, TVDEV)).dialog, undefined);
+  assert.equal((await w.ev("open", { route: { name: "main", params: {}, args: { tab: "live" } } })).dialog, undefined);
+  w.store.delete("srvChosen:v1");
+  const srvs = w.store.get("srvs");
+  w.store.delete("srvs");
+  assert.equal((await (await fresh("screen.js")).screenEvent({ name: "open", state: {}, route: { name: "main", params: {} }, ...PHONE })).dialog, undefined);
+  w.store.set("srvs", srvs);
+  w.store.set("srvChosen:v1", "1");
+  const cfg = { enabled: true, welcome: true, button: true, welcomeVersion: 1, url: "https://t.me/x", imageTv: "https://a.co/t.jpg", imagePhone: "https://a.co/p.jpg", exclude: [] };
+  w.store.set("tgConfig", JSON.stringify({ at: Date.now(), cfg }));
+  const tg = await w.ev("open");
+  assert.equal(tg.state.tg.welcome, true);
+  assert.equal(tg.dialog, undefined);
+  await w.ev("tgJoin", { arg: "close" });
+  assert.ok((await w.ev("open")).dialog, "a la siguiente sí");
+});
+
+test("acceso directo: también con el Inicio clásico, en la ventana y en su menú", async () => {
+  const w = await world({ has: [] });
+  const out = await w.ev("open");
+  assert.ok(out.dialog);
+  for (const v of [await w.view(), await w.load()]) {
+    const keys = [];
+    JSON.stringify(v, (k, x) => { if (k === "key") keys.push(x); return x; });
+    assert.ok(keys.includes("pin-off"), v.body.key);
+  }
+  const tile = (await w.view()).body.children.find((n) => n.key === "menuSheet").children[0].items.find((t) => t.key === "menu-pin");
+  assert.deepEqual(tile.onTap, { ui: [{ close: "menuSheet" }], go: { addShortcut: true } });
 });
 
 test("ruta path: con caminos en memoria, y sin ellos (timer, aviso y reintentar)", async () => {
@@ -225,6 +279,20 @@ test("ruta path: con caminos en memoria, y sin ellos (timer, aviso y reintentar)
     assert.equal((await bad.view(PHONE, route)).every.event, "tCaminos");
   }
   assert.equal(bad.seen.caminoView, undefined);
+});
+
+// Kino guarda el sitio de una lista por su key, y solo bajo una barra inferior. Sin ella el camino abría a la altura del Inicio.
+test("cada lista tiene su sitio: el Inicio el suyo, y cada visita a un camino o al álbum uno nuevo", async () => {
+  const w = await world();
+  const home = await w.load();
+  assert.equal(home.bottomNavigationBar.hidden, true);
+  const [first, album, again] = [await w.ev("tPath", { arg: "torneos" }), await w.ev("tAlbum"), await w.ev("tPath", { arg: "torneos" })].map((r) => r.route);
+  for (const route of [first, album, again]) {
+    await w.view(PHONE, { name: route.push, params: route.params });
+    assert.equal(w.seen[route.push === "path" ? "caminoView" : "albumView"][0].visit, route.params.v);
+  }
+  assert.equal(new Set([first, album, again].map((r) => r.params.v)).size, 3);
+  assert.equal((await w.load(TVDEV)).bottomNavigationBar, undefined);
 });
 
 test("cPlay, cYes, cNo y cJump", async () => {

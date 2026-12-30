@@ -78,8 +78,8 @@ function bar(ctx, Hbox, animeKey) {
     ] },
   ] }] : [];
   return [
-    pic(LOGO_DATA, "36:40", { key: "tv-logo", positioned: place(44, 20, 36, 40, W, Hbox) }),
-    letter("L_BRAND", ctx, "tv-brand", 84, 28, 24, Hbox),
+    pic(LOGO_DATA, "1:1", { key: "tv-logo", positioned: place(48, 20, 40, 40, W, Hbox) }),
+    letter("L_BRAND", ctx, "tv-brand", 95, 28, 24, Hbox),
     // sin chip, el Row queda solo con la barra, a la derecha
     { type: "Row", key: "tv-bar", justify: s ? "spaceBetween" : "end", align: "center", positioned: place(221, 20, W - 221 - 44, 40, W, Hbox), children: [...chip, nav] },
   ];

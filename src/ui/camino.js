@@ -1,5 +1,5 @@
 // Una colección, saga o peleador por dentro: en el celular el camino baja serpenteando; en la TV es una fila.
-import { CLEAR, FILL, pct, place, pic, txt, same, scene, press, space } from "./scene.js";
+import { CLEAR, FILL, PLACES, pct, place, pic, txt, same, scene, press, space } from "./scene.js";
 import { ART, art } from "./torneoArt.js";
 import { imgUrl } from "../torneo.js";
 import { progressOf, pending } from "../vistas.js";
@@ -43,7 +43,7 @@ export const playMark = (lang, key) => ({ type: "Stack", key: key + "-play", w: 
   children: [art("PLAY", lang, { positioned: place(0, 3.5, 15, 17, 16, 24) })] });
 /** Un toque que, en la TV, deja el foco en su caja al volver. */
 export const tap = (ctx, key, event, arg) => ({ ...(ctx.tv ? { ui: [{ focus: key }] } : {}), event, ...(arg === undefined ? {} : { arg: String(arg) }) });
-export const screen = (body) => ({ type: "Scaffold", immersive: true, onBack: "back", body });
+export const screen = (body, extra) => ({ type: "Scaffold", immersive: true, onBack: "back", ...extra, body });
 
 const hm = (m) => [Math.floor(m / 60), m % 60];
 const short = (m) => { const [h, r] = hm(m); return h ? `${h}\u00a0h${r ? "\u00a0" + r : ""}` : `${r}\u00a0min`; };
@@ -139,7 +139,7 @@ function headOf(camino, f) {
 }
 const nextLabel = (i, n) => (i + 1 < n ? [`Sí, ir a la ${i + 2}`, `Yes, go to ${i + 2}`] : ["Sí, terminé", "Yes, I finished"]);
 
-function button(ctx, key, place_, name, action, label, extra, play) {
+export function button(ctx, key, place_, name, action, label, extra, play) {
   const w = ART[name].w, h = ART[name].h;
   return press(key, place_, action, [
     art(name, ctx.en ? "en" : "es", { positioned: ALL }),
@@ -176,8 +176,11 @@ function header(ctx, camino, f, lang) {
 
 function panel(ctx, camino, f, at, H) {
   const s = f.p.now, i = f.anchor, W = 412;
-  const name = txt(s.title, s.title, { style: "h3", bold: true, maxLines: 2 });
-  const col = (lines) => column(place(212, at - 90, 188, 94, W, H), [name, ...lines], { justify: "end" });
+  // Un nombre largo va más chico y todo baja 6: en dos líneas grandes la primera pisa el tramo que llega.
+  const big = s.title.length > 17;
+  if (big) at += 6;
+  const name = txt(s.title, s.title, { style: big ? "h4" : "h3", bold: true, maxLines: 2 });
+  const col = (lines) => column(place(212, at - (big ? 87 : 90), 188, 94, W, H), [name, ...lines], { justify: "end" });
   if (!f.ask) return [
     col([same(meta(s, long), { style: "label", color: "muted", maxLines: 1 })]),
     button(ctx, "play", place(212, at + 11, 160, 48, W, H), "BTN_GOLD_160", tap(ctx, "play", "cPlay", s.tmdb), [`Ver la ${i + 1}`, `Watch #${i + 1}`], undefined, true),
@@ -344,9 +347,9 @@ export function caminoView(ctx, camino, state, otros) {
   const lang = ctx.en ? "en" : "es";
   const f = info(camino);
   if (ctx.tv) return screen(tvView(ctx, camino, f, lang));
-  return screen({ type: "ListView", key: "camino", items: [
+  return screen({ type: "ListView", key: `camino-${ctx.visit || 0}`, items: [
     framed(header(ctx, camino, f, lang)),
     ...(f.stops.length ? [...road(ctx, camino, f, lang).map(framed), framed(goldCard(ctx, camino)), ...others(camino, otros, lang)] : [framed(skeleton(lang))]),
     space("camino-end", (ctx.insets?.bottom || 0) + 32),
-  ] });
+  ] }, PLACES);
 }

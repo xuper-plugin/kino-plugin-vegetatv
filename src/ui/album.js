@@ -1,5 +1,5 @@
 // El álbum: todas las cartas del servidor, por pestaña, con lo que la persona lleva de cada una.
-import { CLEAR, FILL, place, pic, txt, scene, space } from "./scene.js";
+import { CLEAR, FILL, PLACES, place, pic, txt, scene, space } from "./scene.js";
 import { ART, art } from "./torneoArt.js";
 import { imgUrl } from "../torneo.js";
 import { progressOf } from "../vistas.js";
@@ -100,12 +100,14 @@ export function albumView(ctx, data, state) {
   ];
   // En la TV es más ancha que 5:1 y Kino no le deja el aspect a una escena así: va con su alto.
   const head = ctx.tv ? { type: "Stack", key: "al-head", fill: true, h: H, children: parts } : scene("al-head", W, H, parts);
+  const list = { type: "ListView", key: `al-list-${ctx.visit || 0}`, items: [
+    framed(head),
+    ...(active ? [tabs(ctx, shown, active), { type: "Spacer", key: "al-gap", h: 16 }, ...rows(ctx, groups[active].slice(0, MAX_CARDS), state?.back?.album)] : []),
+    space("al-end", (ctx.insets?.bottom || 0) + 32),
+  ] };
   return screen({ type: "Stack", key: "album", children: [
     pic(SOLID.violet, "9:16", { positioned: ALL }),
-    { type: "ListView", key: "al-list", positioned: FILL, items: [
-      framed(head),
-      ...(active ? [tabs(ctx, shown, active), { type: "Spacer", key: "al-gap", h: 16 }, ...rows(ctx, groups[active].slice(0, MAX_CARDS), state?.back?.album)] : []),
-      space("al-end", (ctx.insets?.bottom || 0) + 32),
-    ] },
-  ] });
+    // Kino solo guarda el sitio de una lista que cuelga de una Column; en la TV, al volver, manda el foco.
+    ctx.tv ? { ...list, positioned: FILL } : { type: "Column", key: "al-frame", positioned: FILL, children: [list] },
+  ] }, ctx.tv ? undefined : PLACES);
 }

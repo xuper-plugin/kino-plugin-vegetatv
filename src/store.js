@@ -18,7 +18,7 @@ export const CLASSES = {
   servers: { match: (k) => k === "srvs" || k === "vcode", budget: 8 * 1024, keep: true },
   // The person's choices: nothing else can evict them (they used to share the 2 KB "misc" class with avail:v1 and the health
   // result, and about 13 plays were enough to push srvChosen:v1 out).
-  prefs: { match: (k) => k === "srvChosen:v1" || k === "browseTab" || k === "browseLang" || k === "seed:v1", budget: 256, keep: true },
+  prefs: { match: (k) => k === "srvChosen:v1" || k === "browseTab" || k === "browseLang" || k === "seed:v1" || k === "pin1", budget: 256, keep: true },
   health: { match: (k) => k === "health:v1", budget: 3 * 1024, keep: true },
   panels: { match: (k) => k === "panels:v1", budget: 4 * 1024, keep: true },
   acct: { match: (k) => k === "acct:v1", budget: 2 * 1024, keep: true },

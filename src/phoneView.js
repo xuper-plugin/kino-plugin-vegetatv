@@ -63,7 +63,7 @@ export function phoneHero(slides, rails, insets) {
 const holder = (key, top, right, button) => ({ type: "Stack", key, w: PILL_H, h: PILL_H, radius: "full", background: "surface", positioned: { top, right }, children: [button] });
 const iconBtn = (key, icon, labelKey, onPressed) => ({ type: "IconButton", key, icon, ...twin(labelKey, "labelText"), ...twin(labelKey, "tooltip"), onPressed });
 
-/** The menu sheet the pill opens: the four tabs (the active one checked), the server picker and the settings. */
+/** The menu sheet the pill opens: the four tabs (the active one checked), the server picker, the launcher shortcut and the settings. */
 export function menuSheet(active) {
   const close = [{ close: "menuSheet" }];
   const tile = (key, icon, title, onTap, here) => ({ type: "ListTile", key, leading: { type: "Icon", key: key + "-icon", name: icon }, ...title, onTap,
@@ -71,6 +71,7 @@ export function menuSheet(active) {
   return { type: "BottomSheet", key: "menuSheet", text: "Vegeta TV", textEn: "Vegeta TV", children: [{ type: "ListView", key: "menuList", items: [
     ...TABS.map(([id, icon]) => tile("menu-" + id, icon, twin(TAB_KEYS[id], "title"), { ui: close, event: "tab", arg: id }, id === active)),
     tile("menu-server", "language", twin("setPick", "title"), { ui: close, event: "openServers" }, false),
+    tile("menu-pin", "add", twin("pin", "title"), { ui: close, go: { addShortcut: true } }, false),
     tile("menu-settings", "settings", twin("settings", "title"), { ui: close, event: "go", arg: "settings" }, false),
   ] }] };
 }

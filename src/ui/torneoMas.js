@@ -5,7 +5,7 @@ import { ART, art } from "./torneoArt.js";
 import { imgUrl, caminoOf, allSagas } from "../torneo.js";
 import { progressOf } from "../vistas.js";
 import { matchQuery } from "../football.js";
-import { framed, playMark } from "./camino.js";
+import { button, framed, playMark } from "./camino.js";
 
 // Colores planos del dibujo que no son roles ni piezas del arte.
 const png = (b64) => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg" + b64;
@@ -364,17 +364,21 @@ function channels(ctx, canales, state, matches) {
   // La placa va en su proporción (84x26 a 32 de alto = 103): más ancha se alarga con negro por la izquierda, y más
   // angosta se corre a la izquierda (sobre el negro).
   const tag = Math.min(280, Math.max(87, 32 + c.title.length * 8.5));
+  // "~f": pasar a pantalla completa no es un corte (parseLiveRef, src/liveFailover.js).
+  const full = { go: { play: { ref: c.ref + "~f", kind: "live", id: c.id, title: c.title } } };
+  const start = ctx.video ? event("tChannel", on) : full;
   const screen = ctx.video && canales[chosen]
-    ? { type: "video", key: "live-video", source: { ref: c.ref }, aspect: "16:9", positioned: p(16, 58, 380, 214) }
-    : art("PITCH", "es", { positioned: p(16, 58, 380, 214) });
+    ? [{ type: "video", key: "live-video", source: { ref: c.ref }, aspect: "16:9", positioned: p(16, 58, 380, 214) }]
+    : [press("live-start", p(16, 58, 380, 214), start, [art("PITCH", "es", { alt: "Ver " + c.title, altEn: "Watch " + c.title, positioned: ALL })]),
+      button(ctx, "live-go", p(118, 142, 176, 46), "BTN_GOLD_176", start, ["Ver ahora", "Watch now"], undefined, true)];
   return [
     framed(scene("live", 412, H, [
       letter(ctx, "L_LIVE", 16, 14, 32, H),
-      screen,
+      ...screen,
       ...(tag > 103 ? [pic(BLACK, "1:1", { positioned: p(16, 240, tag - 102, 32) })] : []),
       art("TAG_BLACK", lang(ctx), { positioned: p(16 + tag - 103, 240, 103, 32) }),
       txt(c.title, c.title, { style: "label", bold: true, maxLines: 1, positioned: flow(28, 247, tag - 16, 412, H) }),
-      press("live-full", p(348, 224, 48, 48), { go: { play: { ref: c.ref, kind: "live", id: c.id, title: c.title } } }, [
+      press("live-full", p(348, 224, 48, 48), full, [
         pic(FULL_SCREEN, "1:1", { positioned: ALL, alt: "Ver en pantalla completa", altEn: "Watch full screen" }),
       ]),
     ])),

@@ -1,7 +1,7 @@
 {
   "id": "vegeta-tv",
   "name": "Vegeta TV",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "apiVersion": 35,
   "entry": "plugin.js",
   "description": "Películas, series y TV en vivo en Vegeta TV.",
@@ -85,22 +85,6 @@
     },
     {
       "host": "ap20.fun",
-      "insecureHttp": true
-    },
-    {
-      "host": "redworld.pro",
-      "insecureHttp": true
-    },
-    {
-      "host": "cloudtvserviceplatinum.site",
-      "insecureHttp": true
-    },
-    {
-      "host": "cinetvgo.com",
-      "insecureHttp": true
-    },
-    {
-      "host": "magnum-ott.net",
       "insecureHttp": true
     }
   ],
@@ -386,6 +370,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "0f37416a5119c1fde9fb0ca4836222b567e6c64293701b12a6a80493a36f835d38bbfeccaf34cb1af93269780b85825b35741ba7816e2a908928009a611a1105"
+    "value": "3e708655c1058ce17bf970a8d14aee9ab55a687b2aeca8a16bb3b0b338cb7f679e868d8a448c219fbed918ad08f321c32f2a26ca9213d083bc211d97c96d590d"
   }
 }

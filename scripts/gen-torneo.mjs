@@ -517,6 +517,46 @@ export function channelsOf(streams, names) {
   return out;
 }
 
+/** ¿Este canal abre? La lista, a donde mande, y el primer trozo de video. */
+async function plays(url, fetch) {
+  const get = (u) => fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; VegetaTVCache/2.0)" }, signal: AbortSignal.timeout(6000) });
+  try {
+    const r = await get(url), text = await r.text();
+    const first = r.ok && /^\s*#EXTM3U/.test(text) && text.split(/\r?\n/).find((l) => l && !l.startsWith("#"));
+    if (!first) return false;
+    const part = await get(new URL(first, r.url || url).href);
+    const reader = part.body.getReader(), { value } = await reader.read();
+    reader.cancel().catch(() => {});
+    return part.ok && value?.length > 0;
+  } catch (_) { return false; }
+}
+
+/**
+ * Prueba los canales del Inicio en su servidor (dos veces, uno a la vez por cuenta: son compartidas y a ratos no dejan entrar) y
+ * le anota a cada uno hasta tres servidores donde el mismo canal abrió las dos: el plugin salta ahí al primer fallo (parseLiveRef,
+ * src/liveFailover.js). El que no abrió ninguna empieza por ellos ("!"); sin ellos, no sale. `accounts`: serverKey -> cuenta.
+ */
+export async function backChannels(homes, accounts, { fetch, log = () => {} }) {
+  const all = [...homes].flatMap(([key, t], n) => t.canales.map((c) => ({ key, n, c, id: /^live:(\d+)/.exec(c.ref)?.[1], name: c.title.replace(/ 1$/, ""), ok: 0 })));
+  for (let round = 0; round < 2; round++) {
+    await Promise.all([...homes.keys()].map(async (key) => {
+      const s = accounts.get(key);
+      for (const x of all) if (s && x.key === key && await plays(`${s.url}/live/${s.username}/${s.password}/${x.id}.m3u8`, fetch)) x.ok++;
+    }));
+  }
+  const good = all.filter((x) => x.ok === 2);
+  log(`canales: ${all.length} probados, ${good.length} abrieron las dos veces, ${all.filter((x) => !x.ok).length} ninguna`);
+  if (!all.some((x) => x.ok)) return; // no abre nada en ninguna parte: el problema es de aquí
+  for (const me of all) {
+    const same = good.filter((x) => x.name === me.name && x.key !== me.key);
+    // Cada servidor empieza por los que le siguen en la lista: así no van todos al mismo.
+    const alts = [...same.filter((x) => x.n > me.n), ...same.filter((x) => x.n < me.n)].slice(0, 3).map((x) => `${x.key}.${x.id}`).join(",");
+    if (alts && me.c.ref.split("~").length === 4) me.c.ref += `~${me.ok ? "" : "!"}${alts}`;
+    me.drop = !me.ok && !alts;
+  }
+  for (const [key, t] of homes) t.canales = t.canales.filter((c) => !all.find((x) => x.key === key && x.c === c).drop);
+}
+
 /** ¿La foto de «Ponte al día» es clara donde va el texto? Se mide una vez por foto; sin medida, undefined. */
 export async function ponteLight(head, cache, measure) {
   if (!(head in cache)) {
@@ -629,7 +669,7 @@ export async function run({ out, cacheDir, prev = null, only = "", img = true, m
   freshKino();
   const indexes = (await cat.serverList()).items.map((x) => x.i).sort((a, b) => a - b);
   const listed = JSON.parse(globalThis.kino.storage.get("srvs") || "{}").list || [];
-  const written = new Set(), servers = {}, jobs = [], homes = new Map();
+  const written = new Set(), servers = {}, jobs = [], homes = new Map(), accounts = new Map();
   const before = (prev && readJson(join(prev, "servidores.json"))?.servers) || {};
   let lists = null;
   for (const i of indexes) {
@@ -697,6 +737,7 @@ export async function run({ out, cacheDir, prev = null, only = "", img = true, m
         if (light !== undefined) { torneo.ponte.light = light; writeAtomic(lightFile, JSON.stringify(lights)); }
       }
       homes.set(key, torneo); // se sella después de las imágenes
+      accounts.set(key, listed.find((s) => cat.keyOf(s) === key));
       writeFileSync(join(out, "caminos", `${key}.v2.enc.json`), feedSet.sealFeed({ v: 1, at: now, serverKey: key, sagas, stops }, KEY, 2));
       written.add(key);
       servers[key] = { pelis: saved.vod.rows.length, series: saved.series.rows.length, canales: saved.live, sagas: sagas.length };
@@ -705,6 +746,8 @@ export async function run({ out, cacheDir, prev = null, only = "", img = true, m
     } catch (e) { log(`#${i + 1} ${key}: ${scrub(e)}`); }
     saveTmdb();
   }
+
+  await backChannels(homes, accounts, { fetch: fetchImpl, log });
 
   // Lo que no salió esta vez conserva su archivo anterior mientras tenga menos de 72 h.
   const carriedImages = [];
