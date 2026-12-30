@@ -49,6 +49,15 @@ export function cleanCategoryName(name) {
   return { title: title || raw, lang: m ? SUFFIX_LANG[m[1].toUpperCase()] : "es-419" };
 }
 
+// Adornos en un extremo: emoji, flechas, barras, figuras, o el mismo signo repetido. Un solo signo pegado al nombre se
+// queda («Disney+», «¡Estrenos!»).
+// (Sin lookbehind: el QuickJS de un Kino viejo no lo tiene.)
+const ORNAMENT = "[\\s\\p{So}\uFE0F\u200D\u2190-\u21FF|│┃▎▏▍║¦»«›‹•·]";
+const LEADING = new RegExp(`^(?:${ORNAMENT}|([-=_~*+#:<>.])\\1+|[-=_~*#:](?=\\s))+`, "u");
+const TRAILING = new RegExp(`(?:${ORNAMENT}|([-=_~*+#:<>.])\\1+|\\s[-=_~*#:])+$`, "u");
+/** A category's name without the ornaments at either end, only to be shown; one made of symbols alone keeps itself. */
+export const bareName = (name) => String(name || "").replace(LEADING, "").replace(TRAILING, "") || String(name || "");
+
 const JUNK = [/^\s*test/i, /\(\s*TEST\s*\)/i, /temporal/i, /\btestapp\b/i];
 const ADULT = /(\bxxx\b|\badult[oa]?s?\b|\bporn\w*|\ber[oó]tic\w*|\bsex(o|y)?\b|\bhentai\b|\beros\b|\+\s?18|18\s?\+|\b18\s?plus\b)/i;
 

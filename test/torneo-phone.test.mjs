@@ -49,10 +49,10 @@ test("cada sección llena pasa por Kino sin quejas; la página no pasa de 260 no
   assert.ok(depthOf(page) <= 10);
 });
 
-test("sin datos, cada sección devuelve [] y el aviso del servidor sigue a la vista", () => {
+test("sin datos, cada sección devuelve [], la portada su barra, y el aviso del servidor sigue a la vista", () => {
   const empty = { estrenos: [], cartas: [], duelo: [], peleadores: [], top10: [] };
   const bare = { ...ctx, recent: [] };
-  for (const [name, f] of Object.entries(SECTIONS)) assert.deepEqual(f(bare, empty, {}), [], name);
+  for (const [name, f] of Object.entries(SECTIONS)) if (name !== "heroSection") assert.deepEqual(f(bare, empty, {}), [], name);
   const page = torneoPhone(bare, empty, {});
   assert.ok(byKey(page, "server"));
   assert.deepEqual(check(page), []);

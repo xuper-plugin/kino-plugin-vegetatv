@@ -154,6 +154,8 @@ function resetCaches() {
 // Lo que se intentó y no dio nada se vuelve a pedir: al abrir la página, con «Reintentar» y a los pocos minutos.
 function forgetTries() {
   torneoTried = null;
+  // Sin servidor elegido (primera vez sin red), la elección automática corre otra vez antes que la lista a mano.
+  if (!serverChosen()) { raceTried = false; autoPickTried = false; pickServers = null; deferred.clear(); }
   for (const [lang, m] of homeRails) if (![...m.values()].some(Boolean)) { homeRails.delete(lang); homePlan.delete(lang); homeHeroDone.delete(lang); }
   for (const [lang, plan] of homePlan) if (!plan.length) homePlan.delete(lang);
   for (const lang of homeFeedTried) if (!homeFeedData.has(lang) && !homeRails.has(lang)) homeFeedTried.delete(lang);
@@ -165,7 +167,7 @@ function forgetTries() {
 const HOME_SNAP_PREFIX = "homeSnap:";
 const SNAP_V = 3;
 const SNAP_MAX = 6 * 1024 - 100; // por pestaña, as Kino counts the store (jsonSize, its key included): 4 fit homeSnap's 24 KB
-const slimCard = (c) => ({ id: c.id, ref: c.ref, title: c.title, ...(c.kind ? { kind: c.kind } : {}), ...(c.poster ? { poster: c.poster } : {}) });
+const slimCard = (c) => ({ id: c.id, ref: c.ref, title: c.title, ...(c.kind ? { kind: c.kind } : {}), ...(c.poster ? { poster: c.poster } : {}), ...(c.adult === true ? { adult: true } : {}) });
 const snapKey = (tab, lang) => HOME_SNAP_PREFIX + "v" + SNAP_V + ":" + cat.serverKey() + ":" + tab + ":" + (lang || "-");
 const slimRail = (r, per) => ({ id: r.id, title: r.title, ref: r.ref, items: (r.items || []).slice(0, per).map(slimCard) });
 // Snapshot compacto de una pestaña (filas ya en forma de tarjeta) para pintar al instante al reabrir, aun antes de bajar el feed.
@@ -1062,7 +1064,9 @@ const events = {
     setStored(LANG_KEY, value);
     return { state: { lang: value, cat: null, ...bump(state), failed: null } };
   },
-  retry({ state }) {
+  async retry({ state }) {
+    // La página de error no tiene tick: tras una vista que reventó, el archivo se pide aquí mismo.
+    if (mustRefetch) { mustRefetch = false; await refreshTorneo({ force: true }); }
     const tab = tabOf(state);
     const lang = wantedLang(state);
     forgetTries();

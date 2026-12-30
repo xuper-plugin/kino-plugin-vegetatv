@@ -1,12 +1,25 @@
 // Los datos de «El torneo» armados con las filas que el plugin ya carga (feed, snapshot o catálogo en vivo), para un
 // servidor sin archivo en la rama `torneo` o mientras no llega. PURO: nada de red ni de almacenamiento. Lo que las filas no
 // dan (duelo, peleadores, sagas, anime, capítulos) queda vacío y la vista no lo dibuja.
+import { bareName } from "./names.js";
+
 const HTTPS = /^https:\/\//;
 const ESTRENOS = 10, CARTAS = 12, RECENT_SHOWN = 5;
 
 const list = (a) => (Array.isArray(a) ? a : []);
 const clean = (a) => list(a).filter((c) => c && c.id && c.ref && c.title && c.adult !== true);
 const image = (u) => (typeof u === "string" && HTTPS.test(u) ? u : null);
+
+// El idioma o la calidad que el panel pone tras una barra, al final del nombre (los de normTitle, scripts/gen-torneo.mjs).
+const TAIL = /\s*[|┃▎│]\s*(?:4K|UHD|FHD|HD|SD|2160p|1080p|720p|HDR|HDTS|HDCAM|SDCAM|CAMRIP|TELESYNC|TSRIP|SCREENER|Latino|Castellano|Español|Subtitulad[ao]|WEB-?DL|BluRay|CAM|TS|LINE|LAT|CAST|SUB|DUAL)\s*$/i;
+/** El título como se muestra en esta página; el ref, que es lo que se pide, no cambia. */
+export function showTitle(title) {
+  let t = String(title || "");
+  while (TAIL.test(t) && t.replace(TAIL, "")) t = t.replace(TAIL, "");
+  return t;
+}
+export const showCategory = bareName;
+const shown = (c) => ({ ...c, title: showTitle(c.title) });
 
 /** La tarjeta de una fila como la dibuja el torneo: la nota y la duración solo si vienen. */
 function cardOfRow(c, wide) {
@@ -34,12 +47,12 @@ const unique = (cards) => cards.filter((c, i) => cards.findIndex((x) => x.id ===
  * viendo» y los canales del país).
  */
 export function filasTorneo({ key, slides = [], rails = [], recent = [], country = [], langs = [], lang = null }) {
-  const rows = list(rails).map((r) => ({ ...r, items: clean(r.items) })).filter((r) => r.items.length);
+  const rows = list(rails).map((r) => ({ ...r, title: showCategory(r.title), items: clean(r.items).map(shown) })).filter((r) => r.items.length);
   if (!rows.length) return null;
   const titles = unique(rows.flatMap((r) => r.items));
   const byId = new Map(titles.map((c) => [c.id, c]));
   const movies = rows.filter((r) => r.items[0].kind !== "series");
-  const fromSlides = clean(slides).map((s) => cardOfRow({ ...(byId.get(s.id) || {}), id: s.id, ref: s.ref, kind: s.kind, title: s.title }, s.image));
+  const fromSlides = clean(slides).map(shown).map((s) => cardOfRow({ ...(byId.get(s.id) || {}), id: s.id, ref: s.ref, kind: s.kind, title: s.title }, s.image));
   const estrenos = unique([...fromSlides, ...[...mixed(movies), ...mixed(rows)].map((c) => cardOfRow(c))].filter((c) => c.poster)).slice(0, ESTRENOS);
   // sort es estable: a igual nota manda el orden de las filas.
   const rated = titles.filter((c) => c.rating > 0 && c.rating <= 10 && image(c.poster)).sort((a, b) => b.rating - a.rating).slice(0, 10);
@@ -47,7 +60,7 @@ export function filasTorneo({ key, slides = [], rails = [], recent = [], country
     const img = r.items.map((c) => image(c.backdrop) || image(c.poster)).find(Boolean);
     return { id: r.id, title: r.title, titleEn: r.title, ref: r.ref, ...(img ? { img, head: img } : {}), ids: [] };
   });
-  const rest = list(recent).slice(RECENT_SHOWN); // lo adulto visto lo tapa Kino, como en la fila de antes
+  const rest = list(recent).slice(RECENT_SHOWN).map(shown); // lo adulto visto lo tapa Kino, como en la fila de antes
   const canales = clean(country);
   const fila = (id, title, titleEn, items, ref) => ({ id: "fila-" + id, title, titleEn, ...(ref ? { ref } : {}), items });
   return {

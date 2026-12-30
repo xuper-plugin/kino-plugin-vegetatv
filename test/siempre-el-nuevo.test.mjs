@@ -7,7 +7,8 @@ import { sealer } from "./helpers/feeds.mjs";
 import { keyOf } from "../src/panels.js";
 import { resetTorneo } from "../src/torneo.js";
 import { countNodes, depthOf } from "../src/ui/scene.js";
-import { filasTorneo } from "../src/torneoFilas.js";
+import { filasTorneo, showCategory, showTitle } from "../src/torneoFilas.js";
+import { heroSection } from "../src/ui/torneo.js";
 import { checkScreenTree } from "../sdk/screen.mjs";
 
 const H = 3600000;
@@ -30,7 +31,7 @@ const OLD_TV = { device: "tv", caps: [] };
 const CATS = 11;
 
 // net.file: "ok" | 404 | "bad" (a file that does not open) | "old" (a year); net.down: no network at all.
-function world({ file = 404, down = false, chosen = true, storage = {}, rows = 20, content = torneo, full = false } = {}) {
+function world({ file = 404, down = false, chosen = true, storage = {}, rows = 20, content = torneo, full = false, feed = null } = {}) {
   resetTorneo();
   const list = serversOf(++worlds), [A, B] = list.map(keyOf);
   const net = { file, down };
@@ -39,6 +40,7 @@ function world({ file = 404, down = false, chosen = true, storage = {}, rows = 2
     const u = new URL(url);
     if (u.hostname === "raw.githubusercontent.com") {
       const m = /\/torneo\/torneo\/([^/.]+)\.v2\.enc\.json$/.exec(u.pathname);
+      if (feed && url.includes("/data/home/")) return res(200, sealV2({ v: 1, serverKey: u.pathname.split("/").at(-1).split(".")[0], at: Date.now() - H, lang: "es", langs: ["es"], slides: [], rows: feed }));
       if (!m) return res(404);
       if (net.file === 404) return res(404);
       if (net.file === "bad") return res(200, "no abre");
@@ -180,12 +182,14 @@ for (const dev of [PHONE, TVDEV, OLD_PHONE, OLD_TV]) {
     const v = await p.view(dev);
     design(v, dev, on + " reventada");
     assert.ok(keys(v).has("sin-inicio"));
-    p.S.VIEWS[name] = real;
     const asked = () => w.requests.filter((r) => r.url.includes("/torneo/torneo/")).length;
     const n = asked();
+    // La página de error no tiene tick: Reintentar pide por sí mismo, aunque la vista vuelva a reventar.
     await p.ev("retry", dev);
-    await p.settle(dev);
+    assert.ok(keys(await p.view(dev)).has("sin-inicio"));
     assert.equal(asked(), n + 1);
+    p.S.VIEWS[name] = real;
+    await p.settle(dev);
   });
 }
 
@@ -200,6 +204,70 @@ test("la página de filas más llena: países, recientes y partidos, todo dentro
       : ["fila-recent", "fila-country", "keep", "live-frame", "match-more-6", "more-frame"];
     for (const key of want) assert.ok(k.has(key), `${dev.device}: falta ${key} en ${[...k].filter((x) => /match|fila|tv-row/.test(x))}`);
   }
+});
+
+test("primera vez sin red, y la red vuelve: elige solo, sin caer en la lista de servidores", async () => {
+  for (const how of ["open", "retry", "hrefresh"]) {
+    const w = world({ chosen: false, down: true, storage: { srvs: JSON.stringify({ ts: Date.now(), list: serversOf("off" + how), idx: 0, mig: 1, v: 2 }) } });
+    const p = await open(w);
+    await p.settle(PHONE);
+    w.net.down = false;
+    await p.ev(how, PHONE);
+    const v = await p.settle(PHONE);
+    assert.ok(!keys(v).has("fpPage") && !keys(v).has("sin-inicio"), how + " " + [...keys(v)].slice(0, 8));
+    assert.equal(w.kino.storage.get("srvChosen:v1"), "1", how);
+  }
+});
+
+test("el snapshot guarda la marca de adulto y el torneo armado de él no muestra esos títulos", async () => {
+  const items = ["Limpia", "Prohibida"].map((title, i) => ({ id: "vod-" + i, ref: "vod:" + i + ":mp4", title, kind: "movie", poster: poster(i), ...(i ? { adult: true } : {}) }));
+  const w = world({ feed: [{ id: "vod-1", title: "Fila", ref: "vod:1", items }] });
+  await (await open(w)).settle(PHONE);
+  const snap = [...Array(w.kino.storage.keys().length)].map((_, i) => w.kino.storage.keys()[i]).find((k) => k.startsWith("homeSnap:") && k.includes(":home:"));
+  assert.equal(JSON.parse(w.kino.storage.get(snap)).rails[0].items[1].adult, true);
+  w.net.down = true;
+  const again = await open(w);
+  const json = JSON.stringify(await again.view(PHONE));
+  assert.ok(json.includes("Limpia") && !json.includes("Prohibida"));
+});
+
+test("sin títulos para la portada queda la barra: servidor, buscar y menú", () => {
+  const out = heroSection({ server: { n: 1, flag: "mx" }, insets: {} }, { estrenos: [] });
+  const k = keys(out);
+  for (const key of ["server", "search", "menu"]) assert.ok(k.has(key), key);
+});
+
+test("la carta elegida: marco inclinado con recorte inclinado, borde recto del mismo grosor con afiche recto", () => {
+  const e = { id: "vod-1", ref: "vod:1", title: "Uno", kind: "movie", poster: poster(1) };
+  const pick = (x) => all(heroSection({ insets: {} }, { estrenos: [x] }), (n) => n.key === "pick-vod-1")[0];
+  const straight = pick(e).children.at(-1);
+  assert.deepEqual(straight.border, { width: 4, color: "primary" });
+  assert.deepEqual(straight.positioned, pick(e).children[0].positioned, "sobre el afiche");
+  assert.equal(pick({ ...e, thumb: "t.webp" }).children.at(-1).type, "Image");
+});
+
+test("los adornos de las categorías y el idioma tras la barra no se muestran", () => {
+  for (const [raw, shown] of [["▶️ Drama ▶️", "Drama"], ["Netflix ▶️", "Netflix"], ["★★ Terror ★★", "Terror"], ["| Acción |", "Acción"], ["--- Comedia ---", "Comedia"], ["➡ 4K ⬅", "4K"],
+    ["Disney+", "Disney+"], ["Marvel (LAT)", "Marvel (LAT)"], ["¡Estrenos!", "¡Estrenos!"], ["Cine 2025", "Cine 2025"], ["▶️▶️", "▶️▶️"]]) {
+    assert.equal(showCategory(raw), shown, raw);
+  }
+  for (const [raw, shown] of [["El niño | Castellano", "El niño"], ["Dune | Latino | 4K", "Dune"], ["Heat ┃ HD", "Heat"], ["Up | Subtitulada", "Up"],
+    ["Ella | Él", "Ella | Él"], ["Castellano", "Castellano"], ["Cam", "Cam"], ["| 4K", "| 4K"]]) {
+    assert.equal(showTitle(raw), shown, raw);
+  }
+  const items = [{ id: "vod-1", ref: "vod:1", title: "El niño | Castellano", kind: "movie", poster: poster(1) }];
+  const rails = [{ id: "vod-9", title: "▶️ Drama ▶️", ref: "vod:9", items }];
+  const d = filasTorneo({ key: "k", rails, slides: [{ id: "vod-1", ref: "vod:1", kind: "movie", title: "El niño | Castellano", image: poster(2) }] });
+  assert.deepEqual([d.cartas[0].title, d.filas[0].title, d.estrenos[0].title, d.filas[0].items[0].title], ["Drama", "Drama", "El niño", "El niño"]);
+  assert.deepEqual([d.cartas[0].ref, d.filas[0].ref, d.filas[0].items[0].ref], ["vod:9", "vod:9", "vod:1"], "lo que se pide no cambia");
+  assert.equal(rails[0].title, "▶️ Drama ▶️");
+});
+
+test("TV: las tarjetas de las filas empiezan donde sus títulos, con el mismo margen al final", async () => {
+  const v = await (await open(world())).settle(TVDEV);
+  const rows = all(v, (n) => /^tvRail-fila-[^_]*-row$/.test(n.key || ""));
+  assert.ok(rows.length);
+  for (const r of rows) assert.deepEqual(r.padding, { start: 48, end: 48 }, r.key);
 });
 
 test("un archivo que no llegó se vuelve a pedir al abrir la página y a los minutos, y al llegar reemplaza a las filas", async () => {

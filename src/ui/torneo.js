@@ -84,7 +84,7 @@ function bars(e) {
 
 export function heroSection(ctx, data, state = {}) {
   const items = list(data?.estrenos).slice(0, 10);
-  if (!items.length) return [];
+  if (!items.length) return [block("hero", 208, topBar(ctx, 208))]; // sin portada, el servidor, buscar y el menú siguen
   const H = 832, p = at(412, H), picked = clamp(state.tPick, items.length), e = items[picked];
   const rows = bars(e);
   const barsTop = 516 - (rows.length * 25 - 7);
@@ -97,7 +97,9 @@ export function heroSection(ctx, data, state = {}) {
     const photo = x.thumb ? pic(imgUrl(x.thumb), "90:96", { positioned: FILL, ...named })
       : image(x.poster, { positioned: place(10, 0, 70, 96, 90, 96), ...named });
     return press("pick-" + x.id, p(cx, cy, 90, 96), event("tPick", i),
-      [photo, ...(i === picked ? [art("FRAME_THUMB", lang(ctx), { positioned: FILL })] : [])]);
+      [photo, ...(i !== picked ? [] : x.thumb ? [art("FRAME_THUMB", lang(ctx), { positioned: FILL })]
+      // El marco inclinado cruzaría un afiche recto: su borde va recto, del mismo grosor (4).
+      : [{ type: "Stack", key: "pick-frame", positioned: photo.positioned, border: { width: 4, color: "primary" }, children: [pic(CLEAR, undefined, { h: 16, positioned: FILL })] }])]);
   });
 
   return [block("hero", H, [
@@ -313,11 +315,8 @@ export function topSection(ctx, data) {
 // ---------- la página ----------
 
 export function torneoPhone(ctx, data, state = {}, more = []) {
-  const hero = heroSection(ctx, data, state);
-  // Sin estrenos no hay portada, pero el aviso del servidor no se pierde.
-  const head = hero.length ? hero : [block("hero", 208, topBar(ctx, 208))];
   return { type: "ListView", key: "torneo", gap: 0, items: [
-    ...head, ...[colsSection, keepSection, duelSection, fightSection, topSection].flatMap((f) => f(ctx, data, state)), ...more,
+    ...heroSection(ctx, data, state), ...[colsSection, keepSection, duelSection, fightSection, topSection].flatMap((f) => f(ctx, data, state)), ...more,
     // Lo último no queda bajo la barra del teléfono ni bajo el botón flotante.
     space("end", (Number(ctx.insets?.bottom) || 0) + 88),
   ] };
