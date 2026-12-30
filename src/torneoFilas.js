@@ -76,8 +76,8 @@ export function filasTorneo({ key, slides = [], rails = [], recent = [], country
   const movies = rows.filter((r) => r.items[0].kind !== "series");
   const fromSlides = clean(slides).map(shown).map((s) => cardOfRow({ ...(byId.get(s.id) || {}), id: s.id, ref: s.ref, kind: s.kind, title: s.title }, s.image));
   const estrenos = unique([...fromSlides, ...[...mixed(movies), ...mixed(rows)].map((c) => cardOfRow(c))].filter((c) => c.poster)).slice(0, ESTRENOS);
-  // sort es estable: a igual nota manda el orden de las filas.
-  const rated = titles.filter((c) => c.rating > 0 && c.rating <= 10 && image(c.poster)).sort((a, b) => b.rating - a.rating).slice(0, 10);
+  // A igual nota manda el id, no el orden de las filas (que se baraja): el puesto no cambia de una apertura a otra.
+  const rated = titles.filter((c) => c.rating > 0 && c.rating <= 10 && image(c.poster)).sort((a, b) => b.rating - a.rating || (a.id < b.id ? -1 : 1)).slice(0, 10);
   const cartas = rows.filter((r) => r.ref).slice(0, CARTAS).map((r) => {
     const img = r.items.map((c) => image(c.backdrop) || image(c.poster)).find(Boolean);
     return { id: r.id, title: r.title, titleEn: r.title, ref: r.ref, ...(img ? { img, head: img } : {}), ids: [] };

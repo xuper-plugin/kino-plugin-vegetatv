@@ -488,3 +488,33 @@ for (const dev of [PHONE, TVDEV]) {
     }
   });
 }
+
+// Cada apertura, otro orden (una semilla por apertura, ya desde el primer dibujo); el Top 10 es un puesto: no se baraja.
+async function con(x, f) {
+  const real = Math.random;
+  Math.random = () => x;
+  try { return await f(); } finally { Math.random = real; }
+}
+for (const dev of [PHONE, TVDEV]) {
+  test(`${dev.device}: cada apertura ordena distinto desde el primer dibujo; el Top 10 no se baraja`, async () => {
+    const p = await open(world({ feed: rails("Fija", 0) }));
+    await p.ev("open", dev);
+    await p.settle(dev);
+    const top = (v) => all(v, (n) => /^(tv-)?top-/.test(n.key || "") && !!n.onTap).map((n) => n.onTap.go.title.title);
+    const aperturas = [];
+    for (const semilla of [0.1, 0.9]) {
+      await p.reopen();
+      const primero = await con(semilla, () => p.view(dev));
+      await p.ev("open", dev);
+      const despues = await p.view(dev);
+      assert.deepEqual(visto(despues, dev), visto(primero, dev), "`open` no vuelve a empezar");
+      aperturas.push({ ...visto(primero, dev), puesto: top(primero) });
+    }
+    const [a, b] = aperturas;
+    assert.notDeepEqual(a.estrenos, b.estrenos, "estrenos");
+    assert.notDeepEqual(dev.device === "tv" ? a.cartas : a.filas, dev.device === "tv" ? b.cartas : b.filas, "filas");
+    assert.notDeepEqual(a.fila0, b.fila0, "tarjetas");
+    assert.equal(a.puesto.length, 10);
+    assert.deepEqual(a.puesto, b.puesto, "Top 10");
+  });
+}

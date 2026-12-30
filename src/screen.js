@@ -127,7 +127,7 @@ function serverChosen() {
   return true;
 }
 
-let drawn = null; // la página de filas ya dibujada: { id: servidor|idioma, data, opened }
+let drawn = null; // la página de filas ya dibujada: { id: servidor|idioma, seed, data, opened }
 
 function resetCaches() {
   drawn = null;
@@ -574,7 +574,7 @@ async function runUnit(unit, opts) {
   }
 }
 
-function tabData(tab, lang, state = {}) {
+function tabData(tab, lang, state = {}, seed = 0) {
   if (tab === "live") {
     // Feed pre-armado (1x/día) o, si todavía no llegó, el snapshot local (reapertura instantánea); si no, la carga en vivo.
     if (liveFeedData) return liveFeedData;
@@ -595,21 +595,24 @@ function tabData(tab, lang, state = {}) {
     const one = base && state.cat ? onlyCat.get(`${tab}:${lang}:${state.cat}`) : null;
     return one ? { ...base, rails: one.rails, hasMore: false, catSel: state.cat } : base ? { ...base, catSel: "" } : null;
   }
+  // El Home se muestra en orden randómico (filas, tarjetas y portada), para que no se vea igual cada vez.
+  const rnd = (rows) => randomizeHome(rows, seed);
+  const mix = (slides) => shuffleSeeded((slides || []).slice(0, FEATURED), seed);
   // Feed pre-armado: si se bajó para este idioma, es la fuente (Home entero al instante, sin recorrer el IPTV).
   const feed = homeFeedData.get(lang);
-  if (feed) return { slides: (feed.slides || []).slice(0, FEATURED), rails: feed.rows, langs: homeLangsList || feed.langs, lang, partial: false };
+  if (feed) return { slides: mix(feed.slides), rails: rnd(feed.rows), langs: homeLangsList || feed.langs, lang, partial: false };
   // Home fila por fila: las filas frescas ya cargadas, en el orden del plan.
   const plan = homePlan.get(lang) || [];
   const m = homeRails.get(lang);
   const freshRails = m ? plan.map((p) => m.get(`${p.kind}:${p.id}`)).filter((e) => e && e.card).map((e) => e.card) : [];
   const allDone = homePlan.has(lang) && plan.length > 0 && m && m.size >= plan.length;
-  const fresh = () => ({ slides: (homeSlides.get(lang) || []).slice(0, FEATURED), rails: freshRails, langs: homeLangsList, lang, partial: false });
+  const fresh = () => ({ slides: mix(homeSlides.get(lang)), rails: rnd(freshRails), langs: homeLangsList, lang, partial: false });
   const snap = readHomeSnap(lang);
   // Con snapshot (reapertura): se pinta al instante y se mantiene mientras recarga por detrás, hasta terminar TODAS las filas;
   // así no parpadea (no encoge a 1 fila para volver a crecer). Sin snapshot (primera vez): las filas van apareciendo una a una.
-  if (snap && !allDone) return { slides: (snap.slides || []).slice(0, FEATURED), rails: snap.rails, langs: homeLangsList, lang, partial: false, stale: true };
+  if (snap && !allDone) return { slides: mix(snap.slides), rails: rnd(snap.rails), langs: homeLangsList, lang, partial: false, stale: true };
   if (freshRails.length) return fresh();
-  if (snap) return { slides: (snap.slides || []).slice(0, FEATURED), rails: snap.rails, langs: homeLangsList, lang, partial: false, stale: true };
+  if (snap) return { slides: mix(snap.slides), rails: rnd(snap.rails), langs: homeLangsList, lang, partial: false, stale: true };
   return null;
 }
 
@@ -632,12 +635,13 @@ const LATER = { every: { ms: RETRY_MS, event: "hrefresh" } };
 function rowsData(lang, state) {
   // Kino dibuja antes de mandar `open`: lo de una apertura anterior se suelta aquí.
   if (drawn?.opened && !state.drawn) drawn = null;
-  const data = tabData("home", lang, state);
+  const id = cat.serverKey() + "|" + lang;
+  const kept = drawn?.id === id ? drawn : null;
+  const seed = kept ? kept.seed : newHomeSeed();
+  const data = tabData("home", lang, state, seed);
   const now = data ? filasTorneo({ key: cat.serverKey(), slides: data.slides, rails: data.rails, recent: recentCards || [], country: countryCards || [], langs: data.langs || [], lang: data.lang }) : null;
   if (!now) return null;
-  const id = now.serverKey + "|" + lang;
-  const kept = drawn?.id === id ? drawn : null;
-  drawn = { id, data: keepShown(kept?.data, now), opened: !!(kept?.opened || state.drawn) };
+  drawn = { id, seed, data: keepShown(kept?.data, now), opened: !!(kept?.opened || state.drawn) };
   return drawn.data;
 }
 // Lo que todavía puede traer filas: mientras falte algo de esto, se está cargando.
@@ -868,6 +872,21 @@ function fitsFirstRun(unit, until) {
 
 const cardsOf = (items) => (Array.isArray(items) ? items : []).filter((i) => i && typeof i.id === "string" && typeof i.ref === "string").slice(0, CHANNELS_CAP).map(cardOf);
 const bump = (state) => ({ n: (state.n || 0) + 1 });
+
+// Home randómico: una semilla por apertura, así cada vez se ve en otro orden. Mientras la página sigue abierta la semilla
+// se guarda con lo dibujado (`drawn`): nada salta.
+const newHomeSeed = () => (Math.random() * 2147483647) | 0;
+function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function shuffleSeeded(arr, seed) {
+  const a = arr.slice();
+  const rnd = mulberry32(seed);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+// Reordena las filas y, dentro de cada una, sus tarjetas (sub-semilla por fila para que no permuten todas igual).
+function randomizeHome(rows, seed) {
+  return shuffleSeeded(rows, seed).map((r, i) => (r && Array.isArray(r.items) ? { ...r, items: shuffleSeeded(r.items, (seed + (i + 1) * 0x3c6ef35f) | 0) } : r));
+}
 
 const onlyCat = new Map(); // `${tab}:${lang}:${categoría}` -> { rails } (una categoría entera, hasta 60 títulos)
 
