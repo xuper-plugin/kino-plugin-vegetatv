@@ -86,6 +86,22 @@
     {
       "host": "ap20.fun",
       "insecureHttp": true
+    },
+    {
+      "host": "redworld.pro",
+      "insecureHttp": true
+    },
+    {
+      "host": "cloudtvserviceplatinum.site",
+      "insecureHttp": true
+    },
+    {
+      "host": "cinetvgo.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "magnum-ott.net",
+      "insecureHttp": true
     }
   ],
   "fetchHosts": "any",
