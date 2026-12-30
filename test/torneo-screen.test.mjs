@@ -400,7 +400,7 @@ test("caso cargado: celular (con Telegram) y TV caben en 590 nodos sin perder ni
     for (const key of want) assert.ok(keys.has(key), `${device.device}: falta ${key}`);
     // Un `go` solo lleva ref, id y nombre: Kino saca el año y el id de TMDB de la tarjeta con ese ref (aquí, una fila que no se ve).
     const goes = [], cards = titleCards(v);
-    JSON.stringify(v, (k, x) => { const g = k === "go" && (x.title || x.play); if (g && g.kind !== "live") goes.push(g); return x; });
+    JSON.stringify(v, (k, x) => { const go = k === "go" ? x : k === "onTap" && x.event === "tOpen" ? JSON.parse(x.arg)[1] : null; const g = go && (go.title || go.play); if (g && g.kind !== "live") goes.push(g); return x; });
     assert.ok(goes.length > 20, String(goes.length));
     assert.deepEqual(goes.filter((g) => !cards.some((c) => c.ref === g.ref && c.kind === g.kind && c.id === g.id)), [], `${device.device}: títulos sin ficha`);
     assert.deepEqual(cards.filter((c) => !(c.ids && c.ids.tmdb)).map((c) => c.title), []);
