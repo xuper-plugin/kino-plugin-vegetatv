@@ -7,7 +7,7 @@ const all = (n, p, o = []) => { if (Array.isArray(n)) { n.forEach((x) => all(x, 
 const card = (i, r) => ({ id: `m${r}-${i}`, ref: `vod:${r}-${i}`, title: "T" + i, kind: "movie", poster: "https://img.test/p.jpg", ...(i % 2 ? { backdrop: "https://img.test/b.jpg" } : {}), year: "2024" });
 const data = { slides: [{ id: "s1", ref: "vod:s1", kind: "movie", title: "Uno", image: "https://img.test/s.jpg", text: "x" }],
   rails: [0, 1, 2].map((r) => ({ id: "c" + r, title: "Fila " + r, ref: "cat:" + r, items: [0, 1, 2, 3, 3].map((i) => card(i, r)) })), langs: [], cats: [] };
-const view = (o) => browseView({ tab: "home", data, recent: [], country: [], loading: false, failed: false, ...o });
+const view = (o) => browseView({ tab: "movies", data, loading: false, failed: false, ...o });
 
 test("TV + focusDetails: three focus slots, titleCards with focusData (no titleRail), «Ver más» last, unique keys", () => {
   const t = view({ device: "tv", caps: ["focusDetails"] });
@@ -36,7 +36,7 @@ test("phone + immersive: full screen like MegaVideo (hero 480 edge to edge, floa
   assert.equal(all(t, (n) => n.key === "menuPill")[0].positioned.top, 32);
   const menu = all(t, (n) => n.key === "menuSheet")[0];
   assert.deepEqual(all(menu, (n) => n.type === "ListTile").map((n) => n.key), ["menu-home", "menu-movies", "menu-series", "menu-live", "menu-server", "menu-pin", "menu-settings"]);
-  assert.equal(all(menu, (n) => n.key === "menu-home")[0].selected, true);
+  assert.equal(all(menu, (n) => n.key === "menu-movies")[0].selected, true);
   assert.ok(all(t, (n) => n.key === "searchButton").length === 1 && all(t, (n) => n.key === "liveButton").length === 1);
   assert.equal(all(t, (n) => n.type === "heroCard").length, 0, "the old 200 dp hero card is gone");
   const keys = all(t, (n) => n.key).map((n) => n.key);

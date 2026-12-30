@@ -9,8 +9,9 @@ import { progressOf } from "../vistas.js";
 import { matchQuery } from "../football.js";
 import { SOLID } from "./camino.js";
 import { MORE } from "./torneoMas.js"; // las nueve del celular; `tMore` recibe el nombre en español
+import { filasTv, abre } from "./torneoFilas.js";
 
-const W = 960, H = 540, SIDE = 48, ROW_MAX = 12, BUDGET = 590;
+const W = 960, H = 540, SIDE = 48, ROW_MAX = 12, BUDGET = 589; // screen.js suma después la fila escondida de fichas
 
 const cut = (s) => (s.length > 80 ? s.slice(0, 79) + "…" : s); // el tope de Kino para el tooltip
 /** Pulsar deja primero el foco en la caja pulsada (u otra): al volver queda donde estaba. */
@@ -48,7 +49,7 @@ const letter = (name, ctx, key, x, y, h, Hbox) =>
 const text = (key, es, en, box, extra) => txt(es, en, { key, style: "caption", maxLines: 1, positioned: box, ...extra });
 
 /** La barra, dentro de la página (se va al bajar): el servidor a un lado y las secciones al otro, en un solo Row. */
-function bar(ctx, Hbox, animeKey) {
+export function bar(ctx, Hbox, animeKey) {
   const tab = (id) => ({ event: "tab", arg: id });
   const items = [
     ["search", "Buscar", "Search", { event: "openSearch" }],
@@ -141,13 +142,13 @@ function hero(ctx, list, pick, animeKey, focusFirst) {
 function cartaNode(ctx, g, big) {
   const key = "tv-carta-" + g.id;
   const { seen, total } = progressOf(g.ids.map((tmdb) => ({ tmdb })));
-  const count = seen ? [`Llevas ${seen} de ${total}`, `${seen} of ${total} watched`] : [`${total} películas`, `${total} movies`];
+  const count = g.ref ? ["Ver la categoría", "See the category"] : seen ? [`Llevas ${seen} de ${total}`, `${seen} of ${total} watched`] : [`${total} películas`, `${total} movies`];
   const [W_, base, gap, ph] = big ? [212, 240, 32, 172] : [156, 200, 16, 136];
   const H_ = base + gap;
   const at = (x, y, w, h) => place(x, y, w, h, W_, H_);
   const face = at(4, 4, W_ - 8, H_ - 8);
   const name = (style) => txt(g.title, g.titleEn, { key: key + "-t", style, bold: true, maxLines: 2 });
-  return { type: "Stack", key, radius: "small", background: "primary", onTap: press(key, { event: "tPath", arg: String(g.id) }),
+  return { type: "Stack", key, radius: "small", background: "primary", onTap: press(key, abre(g)),
     focusData: focusData(g.title, ...count, g.head ? imgUrl(g.head) : undefined), children: [
       { type: "Column", key: key + "-s", children: [pic(CLEAR, `${W_}:${base}`, { h: base }), { type: "Spacer", key: key + "-s2", h: gap }] },
       pic(SOLID.black, "1:1", { key: key + "-b", positioned: FILL }),
@@ -172,16 +173,16 @@ function collections(ctx, data) {
   const band = cartas.length ? [
     art("BAND_COLS_TV", "es", { key: "tv-band", positioned: place(0, 0, W, 404, W, h) }),
     letter("L_COLS", ctx, "tv-cols-l", 48, 23, 48, h),
-    text("tv-cols-p", "Abre una carta y sigue su camino de principio a fin.", "Open a card and follow its path from start to finish.", place(360, 40, 560, 30, W, h), { style: "label" }),
+    text("tv-cols-p", ...(data.filas ? ["Abre una carta y mira toda su categoría.", "Open a card to see its whole category."] : ["Abre una carta y sigue su camino de principio a fin.", "Open a card and follow its path from start to finish."]), place(360, 40, 560, 30, W, h), { style: "label" }),
     scrollRow("tv-cartas", 8, [
       ...cartas.map((g, i) => cartaNode(ctx, g, i === 0)),
-      { type: "Stack", key: "tv-album", radius: "small", onTap: press("tv-album", { event: "tAlbum" }),
+      ...(data.filas ? [] : [{ type: "Stack", key: "tv-album", radius: "small", onTap: press("tv-album", { event: "tAlbum" }),
         focusData: focusData(ctx.en ? "The album" : "El álbum"), children: [
           { type: "Column", key: "tv-album-s", children: [pic(CLEAR, "156:200", { h: 200 }), { type: "Spacer", key: "tv-album-s2", h: 16 }] },
           pic(SOLID.violet, "1:1", { key: "tv-album-bg", positioned: FILL }), // el color de la pantalla que abre
           art("L_ALBUM", lang(ctx), { key: "tv-album-l", positioned: place(10, 84, 136, (136 * ART.L_ALBUM.h) / ART.L_ALBUM.w, 156, 214) }),
           text("tv-album-t", "Todas las cartas", "All the cards", { left: 0, right: 0, bottom: 24 }, { textAlign: "center" }),
-        ] },
+        ] }]),
     ], { positioned: place(0, 88, W, 272, W, h) }),
   ] : [];
   const faces = fighters.length ? [
@@ -300,7 +301,7 @@ function moreChip(ctx, [es, en = es], i) {
 export function torneoTv(ctx, data, state = {}) {
   const list = data.estrenos.slice(0, 10);
   const pick = list[state.tPick] ? state.tPick : 0;
-  const rowsOf = (data) => {
+  const rowsOf = (data, per) => {
     const anime = data.anime ? uniq([...data.anime.items, ...(data.anime.tipos || []).flatMap((t) => t.items)]) : [];
     const animeCells = anime.map((c) => poster("tv-anime-" + c.id, c, c.poster));
     const channels = data.canales.slice(0, 8).map(channelCard);
@@ -308,10 +309,11 @@ export function torneoTv(ctx, data, state = {}) {
     return [
       ...row(ctx, "seen", "L_KEEP", "", "", uniq(ctx.recent || []).slice(0, 5).map(seenCard)),
       ...row(ctx, "top", "L_TOP", "", "", data.top10.map(topCard)),
+      ...(data.filas ? filasTv(data, per) : []),
       ...row(ctx, "saga", "L_STORY", "", "", uniq(data.sagas).map((g) => sagaCard(ctx, g))),
       ...row(ctx, "anime", "L_ANIME", "", "", animeCells),
       ...row(ctx, "ep", "L_EP", "", "", uniq(data.caps).slice(0, 8).map(epCard)),
-      ...row(ctx, "live", "L_LIVE", "", "", [...channels, ...matches].slice(0, ROW_MAX)),
+      ...row(ctx, "live", "L_LIVE", "", "", [...channels, ...matches].slice(0, data.filas ? channels.length + 6 : ROW_MAX)),
       ...row(ctx, "more", null, "Más secciones", "More sections", MORE.map((m, i) => moreChip(ctx, m, i))),
     ];
   };
@@ -332,6 +334,7 @@ export function torneoTv(ctx, data, state = {}) {
   ] } });
   let n = rows.length, out = build(n);
   if (countNodes(out) > BUDGET) { rows = rowsOf(lighter(data)); out = build(n); }
+  for (let per = 16; data.filas && per >= 6 && countNodes(out) > BUDGET; per -= 2) { rows = rowsOf(data, per); out = build(n); }
   while (n > 0 && countNodes(out) > BUDGET) out = build(--n); // Kino corta en silencio: mejor una fila menos
   // sin estrenos no hay primera celda: el autofocus va a la primera parada de la página
   const stops = stopsOf(out.body);

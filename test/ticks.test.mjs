@@ -110,9 +110,10 @@ test("the timer is 1 s while loading; the feed and the cheap units after it shar
   const w = world({ prefix: "t1", recent: [] });
   const { ticks, marks } = await runTimer(w);
   assert.equal(ticks[0].at, RENDER_MS + 1000, "the first tick 1 s after the first render (it was 1.5 s)");
-  assert.ok(marks.fresh <= RENDER_MS + 1000 + 250 + RENDER_MS, `the feed painted at ${marks.fresh} ms`);
-  // hfeed (1 request) and recent (no request) in the first tick; today's matches alone in their own.
-  assert.equal(ticks[0].requests.length, 1);
+  assert.ok(marks.fresh <= RENDER_MS + 1000 + 150 + 250 + RENDER_MS, `the feed painted at ${marks.fresh} ms`);
+  // The torneo file (404 here) with servidores.json, then hfeed (1 request) and recent (no request) in the first tick; today's
+  // matches alone in their own.
+  assert.deepEqual(ticks[0].requests.map((r) => r.path.split("/").at(-3)), ["torneo", "kino-plugin-vegetatv", "data"]);
   assert.deepEqual(ticks.slice(1).map((t) => t.requests.map((r) => r.path)), [["/football_api_proxy.php"]], "only the matches left, in their own tick: " + JSON.stringify(ticks.map((t) => t.requests.map((r) => r.path))));
 });
 
@@ -132,7 +133,8 @@ test("no feed: the check of the active server, the Home's plan and its first rai
   const w = world({ prefix: "t3", feed: false, healthAge: 7 * H });
   const { ticks } = await runTimer(w, { max: 30 });
   const first = ticks[0].requests.map((r) => r.action || (r.host === "raw.githubusercontent.com" ? "github" : "login"));
-  assert.deepEqual(first, ["github", "github", "login", "get_vod_categories", "get_series_categories"], "feed tried, the active server checked, the plan: one tick");
+  assert.deepEqual(first, ["github", "github", "github", "github", "login"], "the torneo file, the feed tried and the active server checked: one tick");
+  assert.deepEqual(ticks[1].requests.slice(0, 2).map((r) => r.action), ["get_vod_categories", "get_series_categories"], "the plan in the next one");
   const railTicks = ticks.filter((t) => t.requests.some((r) => r.action === "get_vod_streams" || r.action === "get_series"));
   assert.ok(railTicks.some((t) => t.requests.filter((r) => r.action === "get_vod_streams" || r.action === "get_series").length === 2), "two rails in a tick");
   // Every tick but the hero's (its ~11 fichas, unchanged here) stays near a second.
@@ -143,6 +145,6 @@ test("no feed: the check of the active server, the Home's plan and its first rai
 test("'Continuar viendo' cards to look up are not cheap: they wait for their own tick", async () => {
   const w = world({ prefix: "t4", recent: ["1", "2", "3"] });
   const { ticks } = await runTimer(w);
-  assert.deepEqual(ticks[0].requests.map((r) => r.action || "github"), ["github"], "the feed alone in the first tick");
+  assert.deepEqual(ticks[0].requests.map((r) => r.action || "github"), ["github", "github", "github"], "the torneo file, the counts and the feed alone in the first tick");
   assert.ok(ticks[1].requests.every((r) => r.action === "get_vod_info"), "the cards in the next one");
 });

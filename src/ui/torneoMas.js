@@ -428,7 +428,7 @@ export function epSection(ctx, data) {
 
 export function albumSection(ctx, data) {
   const cartas = list(data?.cartas);
-  if (!cartas.length) return [];
+  if (!cartas.length || data.filas) return []; // el álbum es de caminos: sin archivo no hay
   const H = 700, p = at(412, H), c = at(120, 150);
   // Las que no salieron de primeras en el mazo: desde la octava, y se completa con las primeras.
   const nine = [...cartas.slice(7), ...cartas.slice(0, 7)].slice(0, 9);

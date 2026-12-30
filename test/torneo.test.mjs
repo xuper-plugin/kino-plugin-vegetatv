@@ -55,7 +55,7 @@ test("baja, valida, guarda y lee; la dirección lleva la hora", async () => {
   assert.equal(tn.readTorneo().estrenos[0].title, "Peli 1");
   assert.equal(tn.torneoStale(), false);
   assert.ok(w.requests.some((r) => r.url === `https://raw.githubusercontent.com${REPO}torneo/${A}.v2.enc.json?v=${Math.floor(T / H)}`), w.requests[0].url);
-  assert.ok(w.store.has("torneo:v1"));
+  assert.ok(w.store.has("torneo:v2:" + A));
   for (const n of ["t-1.webp", "img/t-1.webp"]) assert.equal(tn.imgUrl(n), `https://raw.githubusercontent.com${REPO}img/t-1.webp`);
   assert.equal(tn.imgUrl("/abc.jpg"), "https://image.tmdb.org/t/p/w780/abc.jpg");
   assert.equal(tn.imgUrl("https://x.example/y.png"), "https://x.example/y.png");
@@ -77,17 +77,19 @@ test("un archivo de otro servidor se rechaza", async () => {
   assert.equal(tn.readTorneo(), null);
 });
 
-test("con 72 h no sirve", async () => {
-  world(file(A, { at: T - 73 * H }));
+test("una copia no caduca: vieja se acepta si no hay otra, y una publicación más vieja no la pisa", async () => {
+  const w = world(file(A, { at: T - 365 * 24 * H }));
   const tn = await fresh("torneo.js");
   await tn.refreshTorneo();
-  assert.equal(tn.readTorneo(), null);
-  world(file(A, { at: T - 71 * H }));
+  assert.ok(tn.readTorneo(), "de hace un año, sin nada mejor");
+  T += 365 * 24 * H;
+  assert.ok(tn.readTorneo(), "envejece guardada");
+  const saved = w.store.get("torneo:v2:" + A);
+  const older = world(file(A, { at: 1000, estrenos: [card(60)] }), { storage: { ["torneo:v2:" + A]: saved } });
   const tn2 = await fresh("torneo.js");
   await tn2.refreshTorneo();
-  assert.ok(tn2.readTorneo());
-  T += 2 * H;
-  assert.equal(tn2.readTorneo(), null, "envejece guardado");
+  assert.equal(tn2.readTorneo().estrenos[0].id, "vod-1");
+  assert.equal(older.store.get("torneo:v2:" + A), saved);
 });
 
 test("dañado: null y sin lanzar (archivo, sobre y copia guardada)", async () => {
@@ -134,9 +136,9 @@ test("sin estrenos ni cartas, null", async () => {
 test("sin red usa la copia guardada", async () => {
   const w = world(file(A));
   await (await fresh("torneo.js")).refreshTorneo();
-  const saved = w.store.get("torneo:v1");
+  const saved = w.store.get("torneo:v2:" + A);
   T += 7 * H;
-  world({}, { storage: { "torneo:v1": saved } });
+  world({}, { storage: { ["torneo:v2:" + A]: saved } });
   const tn = await fresh("torneo.js");
   assert.equal(tn.torneoStale(), true);
   assert.equal(await tn.refreshTorneo(), false);
@@ -153,7 +155,11 @@ test("cambiar de servidor no mezcla, ni a mitad de una carga", async () => {
   assert.equal(await tn.refreshTorneo(), true);
   assert.equal(tn.readTorneo().estrenos[0].id, "vod-50");
   use(w, 0);
-  assert.equal(tn.readTorneo(), null, "una sola copia: la del último");
+  assert.equal(tn.readTorneo().estrenos[0].id, "vod-1", "una copia por servidor: la suya");
+  use(w, 1);
+  assert.equal(tn.readTorneo().estrenos[0].id, "vod-50");
+  use(w, 0);
+  T += 7 * H;
   const slow = tn.refreshTorneo();
   use(w, 1);
   assert.equal(await slow, false);
@@ -161,11 +167,13 @@ test("cambiar de servidor no mezcla, ni a mitad de una carga", async () => {
 });
 
 test("si la copia no cabe en 48 KB queda solo en memoria", async () => {
-  const w = world(file(A, { estrenos: Array.from({ length: 10 }, (_, i) => card(i, { title: "x".repeat(6000) })) }));
+  let noise = "";
+  for (let i = 0; noise.length < 60000; i++) noise += (Math.imul(i + 1, 2654435761) >>> 0).toString(36); // no se comprime
+  const w = world(file(A, { estrenos: Array.from({ length: 10 }, (_, i) => card(i, { title: noise.slice(i * 6000, i * 6000 + 6000) })) }));
   const tn = await fresh("torneo.js");
   assert.equal(await tn.refreshTorneo(), true);
   assert.equal(tn.readTorneo().estrenos.length, 10);
-  assert.ok(!w.store.has("torneo:v1"));
+  assert.ok(!w.store.has("torneo:v2:" + A));
 });
 
 test("caminoOf junta la carta, el peleador o la saga con las paradas, en el orden de ids", async () => {

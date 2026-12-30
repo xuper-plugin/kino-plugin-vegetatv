@@ -129,7 +129,7 @@ test("first run: the race picks in the first tick and the feed paints right afte
     { id: "u1", host: "u1.example", flag: "🇺🇸", does: "ok", ms: 200 },
   ]);
   const s = await screenOf(w);
-  assert.ok((await s.view()).includes('"verifying"'), "Verificando before the first tick");
+  assert.ok((await s.view()).includes('"cargando"'), "the loading page before the first tick");
   const held = await s.tick();
   // The race: 3 accounts at once, 2.5 s each; nothing failed before m2 answered, so nobody else started; no health check.
   assert.deepEqual(w.probes().map((e) => e.n).sort(), ["e1", "m1", "m2"]);
@@ -140,11 +140,11 @@ test("first run: the race picks in the first tick and the feed paints right afte
   const feedReq = w.log.filter((e) => e.n === "github" && e.feed);
   assert.deepEqual(feedReq.map((e) => e.feed), [w.keyFor("m2")]);
   assert.ok(feedReq[0].timeoutMs > 0 && feedReq[0].timeoutMs <= 16000, "the feed has a deadline inside the call");
-  assert.ok(s.last.answered <= BOOT + 700 + 250 + 50, `the plugin answered after ${s.last.answered} ms (bootstrap 600 + race 700 + feed 250)`);
+  assert.ok(s.last.answered <= BOOT + 700 + 150 + 250 + 50, `the plugin answered after ${s.last.answered} ms (bootstrap 600 + race 700 + torneo 150 + feed 250)`);
   // Kino holds the call until e1's probe ends: its own 2.5 s timeout, never more.
   assert.ok(held <= BOOT + 2500 + 50, `the call as Kino holds it: ${held} ms`);
   const v = await s.view();
-  assert.ok(v.includes("Estrenos del feed") && !v.includes('"verifying"'), "the feed paints after the first tick");
+  assert.ok(v.includes("Estrenos del feed") && !v.includes('"cargando"'), "the feed paints after the first tick");
   // The full health check runs later (the daily one, last), and keeps the pick.
   const firstHealth = () => w.probes().find((e) => e.n === "u1" || e.n === "c1");
   for (let i = 0; i < 12 && !firstHealth(); i++) await s.tick();
@@ -185,7 +185,7 @@ test("D1: two dead accounts and a silent host first; the race replaces them at o
   assert.equal(w.probe("kri").end - t0, BOOT + 2500, "the silent host's probe ends at its 2.5 s");
   assert.ok(held <= BOOT + 1050 + 2000 + 50, `the call as Kino holds it: ${held} ms`);
   const v = await s.view();
-  assert.ok(v.includes("Estrenos del feed") && !v.includes('"verifying"') && !v.includes('"fpPage"'), "content after the first tick, never the picker");
+  assert.ok(v.includes("Estrenos del feed") && !v.includes('"cargando"') && !v.includes('"fpPage"'), "content after the first tick, never the picker");
 
   // The same list in the service's real order and with the answer times the device measured (hosts renamed): the two dead
   // accounts, two in another language (one silent), the silent Spanish one, then fv, tre and nex. xiq's auth 0 starts fv,
@@ -260,7 +260,7 @@ test("a slow network (every account answers in 5 s): the race runs out its 9 s; 
   assert.equal(w.probes().length, 7, "three waves (3, 3, 1): every account got its 2.5 s");
   assert.ok(first <= BOOT + 9000, `the race's tick: ${first} ms`);
   assert.ok(!w.store.get("health:v1"), "no time left for the health check in the race's tick");
-  assert.ok((await s.view()).includes('"verifying"'));
+  assert.ok((await s.view()).includes('"cargando"'));
   const second = await s.tick();
   assert.equal(w.chosenId(), "s1", "the first of the order among those that answered the health check");
   assert.deepEqual(w.log.filter((e) => e.feed).map((e) => e.feed), [w.keyFor("s1")]);
@@ -302,7 +302,7 @@ test("the service's list does not answer: the health check tries it once more, t
   assert.equal(w.probes().length, 0);
   assert.ok(!(await s.view()).includes('"fpPage"'));
   await s.tick(); // the picker's own list request, which fails too
-  assert.ok((await s.view()).includes('"fpFail"'), "the picker's error, with its retry");
+  assert.ok((await s.view()).includes('"sin-inicio"'), "the design's error page, with its retry");
   assert.equal(w.chosenId(), null);
 });
 
@@ -462,7 +462,7 @@ test("first run, no feed for the picked account: the Home's loading layout, its 
   await s.tick();
   assert.equal(w.chosenId(), "m1", "a Spanish account wins over a faster one in another language");
   const v0 = await s.view();
-  assert.ok(!v0.includes('"verifying"') && v0.includes('"heroSkeleton"'), "the Home's loading layout, not Verificando");
+  assert.ok(v0.includes('"cargando"'), "the Home's loading page");
   const health = () => !!w.store.get("health:v1");
   const raceProbes = w.probes().length;
   let shown = false;
@@ -520,8 +520,8 @@ test("the same list without data-meta.json (404, or it hangs): today's order, an
     await s.tick();
     assert.equal(w.chosenId(), "n1", meta + ": the first good answer, as before");
     assert.ok(w.probes().every((e) => e.t - w.log[0].t === BOOT), meta + ": the race started as soon as the server list came");
-    // The pick at BOOT + 300, then its feed's two 404s (data, main): a Home built from the panel, as before.
-    assert.equal(s.last.answered, BOOT + 300 + 2 * 150, `${meta}: the plugin answered after ${s.last.answered} ms`);
+    // The pick at BOOT + 300, the torneo file's 404, then the feed's two (data, main): a Home built from the panel, as before.
+    assert.equal(s.last.answered, BOOT + 300 + 3 * 150, `${meta}: the plugin answered after ${s.last.answered} ms`);
     assert.ok(s.last.held <= 2500, `${meta}: Kino held the call ${s.last.held} ms (the list's own 2.5 s at most)`);
   }
 });

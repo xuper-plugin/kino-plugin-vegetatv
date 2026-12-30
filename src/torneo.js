@@ -1,14 +1,16 @@
 // El Inicio del torneo y sus caminos, ya armados por famili para cada servidor (rama `torneo`, sellados como los feeds). La
-// pantalla lee sin tocar la red: memoria y, si no, la copia guardada del último servidor usado.
+// pantalla lee sin tocar la red: memoria y, si no, la copia guardada de ese servidor. Una copia no caduca: se queda hasta
+// que llega otra buena y más nueva.
 import { serverKey } from "./catalog.js";
 import { openBox } from "./homeFeed.js";
 import { put, get } from "./store.js";
 
 const RAW = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-vegetatv/torneo/";
-const KEY = "torneo:v1";
+const KEY = "torneo:v1"; // la copia única de 0.3.2, que se sigue leyendo
+// Una por servidor, guardada sellada (un tercio de lo que pesa abierta): así caben las de los últimos usados en los 48 KB.
+const keep = (key) => "torneo:v2:" + key;
 const HOUR = 3600000;
 const STALE_MS = 6 * HOUR;
-const MAX_AGE_MS = 72 * HOUR;
 
 const url = (path) => `${RAW}${path}?v=${Math.floor(Date.now() / HOUR)}`;
 // Sin ?v=: los nombres cambian con el contenido y con la hora las fotos se bajarían de nuevo.
@@ -31,8 +33,7 @@ const groups = (a, name) => list(a, (g) => (str(g.id) || Number.isFinite(g.id)) 
   .map((g) => ({ ...g, ids: idsOf(g.ids) })).filter((g) => g.ids.length);
 const titled = (a) => groups(a, "title").map((g) => ({ ...g, titleEn: str(g.titleEn) ? g.titleEn : g.title }));
 
-const atMs = (t) => (typeof t.at === "number" ? t.at : Date.parse(t.at));
-const alive = (t) => Date.now() - atMs(t) < MAX_AGE_MS;
+const atMs = (t) => (typeof t.at === "number" ? t.at : Date.parse(t.at)) || 0;
 
 function parseAnime(a) {
   if (!obj(a) || !obj(a.page) || !str(a.page.es) || !str(a.page.en)) return null;
@@ -44,7 +45,7 @@ function parseAnime(a) {
 
 // Lo que se puede dibujar de [d] para el servidor [key], o null.
 function parse(d, key) {
-  if (!obj(d) || d.v !== 1 || d.serverKey !== key || !alive(d)) return null;
+  if (!obj(d) || d.v !== 1 || d.serverKey !== key) return null;
   const p = d.ponte;
   const top10 = cards(d.top10);
   const t = {
@@ -64,29 +65,30 @@ function parse(d, key) {
   return t.estrenos.length || t.cartas.length ? t : null;
 }
 
-let mem = null; // { got: cuándo se bajó, t: Torneo } del último servidor usado
+let mem = null; // { got: cuándo se bajó, t: Torneo } del servidor activo
 let counts = null; // { got, servers }
 const routes = new Map(); // serverKey -> { stops, sagas }; solo en memoria
 
 function current() {
   const key = serverKey();
   if (mem && mem.t.serverKey === key) return mem;
-  try {
-    const s = JSON.parse(get(KEY) || "null");
-    const t = parse(s && s.t, key);
-    if (t) return (mem = { got: s.got, t });
-  } catch (_) { /* copia dañada: como si no estuviera */ }
+  for (const stored of [keep(key), KEY]) {
+    try {
+      const s = JSON.parse(get(stored) || "null");
+      const t = s && parse(s.box ? openBox(s.box) : s.t, key);
+      if (t) return (mem = { got: s.got, t });
+    } catch (_) { /* copia dañada: como si no estuviera */ }
+  }
   return null;
 }
 
 export function readTorneo() {
-  const c = current();
-  return c && alive(c.t) ? c.t : null;
+  return current()?.t || null;
 }
 
 export function torneoStale(now = Date.now()) {
   const c = current();
-  return !c || !alive(c.t) || !(now - c.got < STALE_MS);
+  return !c || !(now - c.got < STALE_MS);
 }
 
 export function resetTorneo() {
@@ -107,11 +109,13 @@ async function refreshHome({ force, timeoutMs }) {
   const key = serverKey();
   if (!key) return false;
   const before = current();
-  const t = parse(openBox(await fetchText(`torneo/${encodeURIComponent(key)}.v2.enc.json`, timeoutMs)), key);
+  const box = await fetchText(`torneo/${encodeURIComponent(key)}.v2.enc.json`, timeoutMs);
+  const t = parse(openBox(box), key);
   // Cambió de servidor mientras bajaba: esto ya no es del activo y no debe pisar al que sí.
   if (!t || serverKey() !== key) return false;
+  if (before && atMs(t) < atMs(before.t)) { before.got = Date.now(); return false; } // una publicación más vieja no pisa la copia
   mem = { got: Date.now(), t };
-  put(KEY, JSON.stringify(mem)); // no cabe: queda solo en memoria
+  put(keep(key), JSON.stringify({ got: mem.got, box })); // no cabe: queda solo en memoria
   return !before || JSON.stringify(before.t) !== JSON.stringify(t);
 }
 

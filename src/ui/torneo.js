@@ -7,6 +7,7 @@ import { twin } from "../i18n.js";
 import { imgUrl } from "../torneo.js";
 import { isSeen } from "../vistas.js";
 import { SOLID, framed, playMark } from "./camino.js";
+import { abre, verCategoria } from "./torneoFilas.js";
 
 const BLACK = "onPrimary"; // como fondo: el negro del tema
 
@@ -51,7 +52,7 @@ const block = (key, H, children) => framed(scene(key, 412, H, children));
 
 const chipAt = at(204, 44);
 /** La marca, buscar, menú y el aviso del servidor. A la derecha quedan 58 dp para la X de Kino. */
-function topBar(ctx, H) {
+export function topBar(ctx, H) {
   const p = at(412, H), top = Math.min(100, Math.max(0, Number(ctx.insets?.top) || 0));
   const s = ctx.server;
   const flag = s && /^[a-z]{2}$/.test(s.flag || "") ? [pic(`https://flagcdn.com/w80/${s.flag}.png`, "12:7", { key: "srv-flag", w: 24 })] : [];
@@ -138,13 +139,13 @@ function deckCard(ctx, c, i, slot, total, next, prev) {
   const gap = 3, tick = (208 - gap * (ids.length - 1)) / ids.length;
   // Un color plano como imagen: un nodo en vez de caja y relleno (la página va justa de nodos).
   const solid = (key, url, box, extra) => pic(url, "1:1", { key, positioned: box, ...extra });
-  return press("card-" + c.id, place(x, y, w, h, 412, 650), front ? event("tPath", c.id) : event("tCard", i), [
+  return press("card-" + c.id, place(x, y, w, h, 412, 650), front ? abre(c) : event("tCard", i), [
     solid(`card-${c.id}-edge`, SOLID.black, FILL),
     front ? solid(`card-${c.id}-fill`, SOLID.gold, rel(...fill)) : art("WHITE", lang(ctx), { key: `card-${c.id}-fill`, positioned: rel(...fill) }),
     ...(c.img ? [pic(imgUrl(c.img), "220:250", { key: `card-${c.id}-photo`, focus: "top", positioned: rel(...photo) })] : []),
     inked(ctx, `card-${c.id}-ink`, rel(tx, ty, tw, th), [{ type: "Column", key: `card-${c.id}-text`, gap: 4, mainAxisAlignment: "center", positioned: FILL,
-      children: [title, ...(front ? [txt(seen ? `Llevas ${seen} de ${ids.length}` : `${ids.length} películas`,
-        seen ? `You've seen ${seen} of ${ids.length}` : `${ids.length} movies`, { style: "label", maxLines: 1 })] : [])] }], front ? null : `${tw}:${th}`),
+      children: [title, ...(!front ? [] : [c.ref ? verCategoria({ style: "label", maxLines: 1 }) : txt(seen ? `Llevas ${seen} de ${ids.length}` : `${ids.length} películas`,
+        seen ? `You've seen ${seen} of ${ids.length}` : `${ids.length} movies`, { style: "label", maxLines: 1 })])] }], front ? null : `${tw}:${th}`),
     ...(front ? ids.map((n, k) => solid(`card-${c.id}-tick-${n}`, SOLID.black, rel(102 + k * (tick + gap), long ? 499 : 483, tick, 8),
       k < seen ? {} : { opacity: 0.22 })) : []),
   ], { animate: { duration: 250 }, ...(total > 1 ? { onSwipeLeft: event("tCard", next), onSwipeRight: event("tCard", prev) } : {}) });
@@ -160,13 +161,13 @@ export function colsSection(ctx, data, state = {}) {
   return [block("cols", H, [
     art("BAND_COLS", lang(ctx), { positioned: FILL }),
     letter(ctx, "L_COLS", 16, 46, 52, 412, H),
-    txt("Abre una carta y sigue su camino de principio a fin.", "Open a card and follow its path from start to finish.",
+    txt(...(data.filas ? ["Abre una carta y mira toda su categoría.", "Open a card to see its whole category."] : ["Abre una carta y sigue su camino de principio a fin.", "Open a card and follow its path from start to finish."]),
       { key: "cols-line", style: "p", maxLines: 1, positioned: flow(16, 102, 390, 412, H) }),
     ...deck,
-    button(ctx, "cols-open", "BTN_BLACK_246", p(16, 542, 246, 52), event("tPath", cards[k].id),
-      label("Abrir el camino", "Open the path", { color: "primary" })),
-    button(ctx, "cols-all", "BTN_WHITE_124", p(272, 542, 124, 52), event("tAlbum"),
-      label(`Ver las ${total}`, `See all ${total}`), { ink: "white" }),
+    button(ctx, "cols-open", "BTN_BLACK_246", p(16, 542, 246, 52), abre(cards[k]),
+      cards[k].ref ? verCategoria({ style: "h4", bold: true, maxLines: 1, color: "primary" }) : label("Abrir el camino", "Open the path", { color: "primary" })),
+    ...(data.filas ? [] : [button(ctx, "cols-all", "BTN_WHITE_124", p(272, 542, 124, 52), event("tAlbum"),
+      label(`Ver las ${total}`, `See all ${total}`), { ink: "white" })]),
   ])];
 }
 

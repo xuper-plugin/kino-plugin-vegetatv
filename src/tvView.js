@@ -1,4 +1,4 @@
-// tvView.js — the Home, Películas and Series tabs on a TV, as MegaVideo, Oleada and Xuper draw theirs: the focused title's
+// tvView.js — the Películas and Series tabs on a TV, as MegaVideo, Oleada and Xuper draw theirs: the focused title's
 // backdrop full screen, its name and line top left, and the rows below as sideways scrolls of Kino's `titleCard`, each with
 // its `focusData`. With Kino's `focusDetails` (screen caps) the backdrop, name and line are SLOTS Kino fills from the
 // focused card's focusData, with no call to the plugin (a titleRail's items are no nodes and carry no focusData).
@@ -40,10 +40,10 @@ const slim = ({ overview, ...rest }) => rest;
 /** A hero slide as a card item (its art is landscape: poster and backdrop alike). */
 const slideItem = (s) => ({ id: s.id, ref: s.ref, kind: s.kind, title: s.title, ...(s.image ? { poster: s.image, backdrop: s.image } : {}) });
 
-const moreCard = (key, r) => ({ type: "titleCard", key: key + "-more", size: "medium", onTap: { go: { browse: { ref: r.ref, title: r.title, titleEn: r.title } } },
+export const moreCard = (key, r) => ({ type: "titleCard", key: key + "-more", size: "medium", onTap: { go: { browse: { ref: r.ref, title: r.title, titleEn: r.title } } },
   item: { id: key + "-more", ref: key + "-more", title: "Ver más", kind: "movie", poster: MORE_POSTER, backdrop: MORE_BACKDROP } });
 
-function rowNode(key, heading, items, focusOf, { size = "medium", more = null } = {}) {
+export function rowNode(key, heading, items, focusOf, { size = "medium", more = null } = {}) {
   const seen = new Set();
   const cards = items.filter((it) => it && it.id && it.ref && !seen.has(it.id) && seen.add(it.id)); // one card per title: unique keys
   if (!cards.length) return null;
@@ -57,13 +57,13 @@ function rowNode(key, heading, items, focusOf, { size = "medium", more = null } 
 }
 
 /**
- * The tab's body on a TV (a Stack's children) for `data` ({ slides, rails }), `recent` (Continuar viendo) and `tail` (nodes
- * after the rows: channels, «Cargar más categorías», a warning). Null when there is no title to draw (the caller keeps its list).
+ * The tab's body on a TV (a Stack's children) for `data` ({ slides, rails }) and `tail` (nodes after the rows:
+ * «Cargar más categorías», a warning). Null when there is no title to draw (the caller keeps its list).
  */
-export function tvBody({ data, recent = [], tail = [] }) {
+export function tvBody({ data, tail = [] }) {
   const slides = (data && data.slides) || [];
   const rails = ((data && data.rails) || []).filter((r) => r && Array.isArray(r.items) && r.items.length);
-  const lead = slides[0] || recent[0] || (rails[0] && rails[0].items[0]) || null;
+  const lead = slides[0] || (rails[0] && rails[0].items[0]) || null;
   if (!lead) return null;
   const f = tvFocusData(lead.image ? slideItem(lead) : lead);
   const back = [
@@ -80,7 +80,6 @@ export function tvBody({ data, recent = [], tail = [] }) {
   ] };
   const rows = [
     slides.length ? rowNode("tvRail-hero", twin("featured"), slides.map(slideItem), tvFocusData, { size: "large" }) : null,
-    recent.length ? rowNode("tvRail-recent", twin("recent"), recent, tvFocusData) : null,
     ...rails.map((r) => { const key = "tvRail-" + slug(r.id); return rowNode(key, { text: r.title, textEn: r.title }, r.items, tvFocusData, { more: r.ref ? moreCard(key, r) : null }); }),
   ].filter(Boolean);
   const build = (n) => [...back, head, { type: "SingleChildScrollView", key: "tvRows", gap: 24, padding: { top: 0, bottom: 24, start: 48, end: 16 },

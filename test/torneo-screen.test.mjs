@@ -120,15 +120,15 @@ test("con torneo el Inicio del celular no pide nada al servidor IPTV y las vista
   assert.equal(w.requests.length, n);
 });
 
-test("sin torneo (404) o sin caps, la pantalla de hoy", async () => {
+test("sin torneo (404), el diseño con las filas; sin las capacidades, el diseño igual", async () => {
   const w = await world({ has: [] });
   const v = await w.load();
-  assert.equal(w.seen.torneoPhone, undefined);
-  assert.equal(v.body.key, "ultra");
+  assert.equal(v.body.key, "page");
+  assert.ok(w.seen.torneoPhone[1].filas.length, "armado con las filas");
   assert.equal(w.requests.filter((r) => r.url.includes("/torneo/torneo/")).length, 1, "se intenta una vez");
   const old = await world();
-  await old.load({ device: "phone", caps: [], lang: "es" });
-  assert.ok(!old.requests.some((r) => r.url.includes("/torneo/")));
+  assert.equal((await old.load({ device: "phone", caps: [], lang: "es" })).body.key, "page");
+  assert.equal((await old.load({ device: "tv", caps: [], lang: "es" })).body.key, "torneoTv");
 });
 
 test("TV: torneoTv sin botón de Telegram; el celular sí lo lleva", async () => {
@@ -240,7 +240,7 @@ test("acceso directo: ni en la TV, ni sin servidor, ni con un enlace, ni con la 
   assert.ok((await w.ev("open")).dialog, "a la siguiente sí");
 });
 
-test("acceso directo: también con el Inicio clásico, en la ventana y en su menú", async () => {
+test("acceso directo: también con el Inicio armado de las filas, en la ventana y en su menú", async () => {
   const w = await world({ has: [] });
   const out = await w.ev("open");
   assert.ok(out.dialog);
@@ -249,8 +249,7 @@ test("acceso directo: también con el Inicio clásico, en la ventana y en su men
     JSON.stringify(v, (k, x) => { if (k === "key") keys.push(x); return x; });
     assert.ok(keys.includes("pin-off"), v.body.key);
   }
-  const tile = (await w.view()).body.children.find((n) => n.key === "menuSheet").children[0].items.find((t) => t.key === "menu-pin");
-  assert.deepEqual(tile.onTap, { ui: [{ close: "menuSheet" }], go: { addShortcut: true } });
+  assert.ok((await w.ev("tMenu")).menu.items.some((i) => i.onTap.go?.addShortcut));
 });
 
 test("ruta path: con caminos en memoria, y sin ellos (timer, aviso y reintentar)", async () => {

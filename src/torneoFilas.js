@@ -1,0 +1,63 @@
+// Los datos de «El torneo» armados con las filas que el plugin ya carga (feed, snapshot o catálogo en vivo), para un
+// servidor sin archivo en la rama `torneo` o mientras no llega. PURO: nada de red ni de almacenamiento. Lo que las filas no
+// dan (duelo, peleadores, sagas, anime, capítulos) queda vacío y la vista no lo dibuja.
+const HTTPS = /^https:\/\//;
+const ESTRENOS = 10, CARTAS = 12, RECENT_SHOWN = 5;
+
+const list = (a) => (Array.isArray(a) ? a : []);
+const clean = (a) => list(a).filter((c) => c && c.id && c.ref && c.title && c.adult !== true);
+const image = (u) => (typeof u === "string" && HTTPS.test(u) ? u : null);
+
+/** La tarjeta de una fila como la dibuja el torneo: la nota y la duración solo si vienen. */
+function cardOfRow(c, wide) {
+  const { rating, runtimeMinutes, overview, ...rest } = c;
+  const backdrop = image(wide) || image(c.backdrop);
+  return {
+    ...rest, poster: image(c.poster) || backdrop, ...(backdrop ? { backdrop, art: backdrop } : {}),
+    ...(rating > 0 && rating <= 10 ? { nota: rating } : {}), ...(runtimeMinutes > 0 ? { min: runtimeMinutes } : {}),
+  };
+}
+
+/** Uno de cada fila por vuelta, para que la portada no salga de una sola. */
+function mixed(rails) {
+  const out = [];
+  for (let i = 0; rails.some((r) => r.items[i]); i++) for (const r of rails) if (r.items[i]) out.push(r.items[i]);
+  return out;
+}
+
+/** Una por título, la primera que llega. */
+const unique = (cards) => cards.filter((c, i) => cards.findIndex((x) => x.id === c.id) === i);
+
+/**
+ * { key (serverKey), slides, rails (filas en forma de tarjeta), recent, country, langs, lang } -> los datos del torneo, o null sin filas.
+ * `filas` son las filas del Inicio de antes, enteras, con las dos que la portada no alcanza a mostrar (el resto de «Continuar
+ * viendo» y los canales del país).
+ */
+export function filasTorneo({ key, slides = [], rails = [], recent = [], country = [], langs = [], lang = null }) {
+  const rows = list(rails).map((r) => ({ ...r, items: clean(r.items) })).filter((r) => r.items.length);
+  if (!rows.length) return null;
+  const titles = unique(rows.flatMap((r) => r.items));
+  const byId = new Map(titles.map((c) => [c.id, c]));
+  const movies = rows.filter((r) => r.items[0].kind !== "series");
+  const fromSlides = clean(slides).map((s) => cardOfRow({ ...(byId.get(s.id) || {}), id: s.id, ref: s.ref, kind: s.kind, title: s.title }, s.image));
+  const estrenos = unique([...fromSlides, ...[...mixed(movies), ...mixed(rows)].map((c) => cardOfRow(c))].filter((c) => c.poster)).slice(0, ESTRENOS);
+  // sort es estable: a igual nota manda el orden de las filas.
+  const rated = titles.filter((c) => c.rating > 0 && c.rating <= 10 && image(c.poster)).sort((a, b) => b.rating - a.rating).slice(0, 10);
+  const cartas = rows.filter((r) => r.ref).slice(0, CARTAS).map((r) => {
+    const img = r.items.map((c) => image(c.backdrop) || image(c.poster)).find(Boolean);
+    return { id: r.id, title: r.title, titleEn: r.title, ref: r.ref, ...(img ? { img, head: img } : {}), ids: [] };
+  });
+  const rest = list(recent).slice(RECENT_SHOWN); // lo adulto visto lo tapa Kino, como en la fila de antes
+  const canales = clean(country);
+  const fila = (id, title, titleEn, items, ref) => ({ id: "fila-" + id, title, titleEn, ...(ref ? { ref } : {}), items });
+  return {
+    v: 1, serverKey: key, estrenos, duelo: [], cartas, estudios: [], peleadores: [], sagas: [], ponte: null,
+    top10: rated.length === 10 ? rated.map((c) => cardOfRow(c)) : [], anime: null, caps: [], canales, langs: list(langs), lang,
+    filas: [
+      ...(rest.length ? [fila("recent", "Más para seguir viendo", "More to keep watching", rest)] : []),
+      ...rows.map((r) => fila(r.id, r.title, r.title, r.items, r.ref)),
+      // La placa del canal en vivo muestra 8.
+      ...(canales.length > 8 ? [fila("country", "Canales de tu país", "Channels from your country", canales)] : []),
+    ],
+  };
+}

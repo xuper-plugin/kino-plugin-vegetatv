@@ -21,6 +21,9 @@ import { PLACES, countNodes, lighter } from "./ui/scene.js";
 import { torneoPhone } from "./ui/torneo.js";
 import { torneoMas } from "./ui/torneoMas.js";
 import { torneoTv } from "./ui/torneoTv.js";
+import { filasPhone, masPartidos } from "./ui/torneoFilas.js";
+import { cargandoPhone, cargandoTv, errorPhone, errorTv } from "./ui/torneoEstados.js";
+import { filasTorneo } from "./torneoFilas.js";
 import { caminoView } from "./ui/camino.js";
 import { albumView } from "./ui/album.js";
 import { servidoresView } from "./ui/servidores.js";
@@ -29,6 +32,8 @@ import { PIN_OFF, pinDialog } from "./ui/acceso.js";
 // The views of the "torneo" Home, replaceable by the tests (they check what each one is given, not its drawing).
 export const VIEWS = { torneoPhone, torneoMas, torneoTv, caminoView, albumView, servidoresView };
 const NODE_BUDGET = 590; // Kino draws 600
+// With «nothing at all» on screen, a few minutes later it asks again by itself.
+const RETRY_MS = 3 * 60 * 1000;
 const TORNEO_STATE = () => ({ tPick: 0, tCard: 0, tFight: 0, tDuel: { a: 0, b: 1, next: 2, win: -1 }, tAnime: null, tChannel: -1, aTab: "temas" });
 
 
@@ -89,7 +94,6 @@ let liveFeedData = null; // { slides, rails, ... } de la primera pantalla de En 
 let liveFeedTried = false; // ya se intentó el feed de En vivo (haya salido o no)
 let homeLangsList = null; // idiomas disponibles (para los chips Español/Latino/España/English); se llena con el plan
 let countryCards = null;
-let sportsRows = null;
 let recentCards = null;
 let matchList = null; // today's matches as fetchMatches gives them (the torneo Home draws its own)
 let torneoTried = null; // server key whose torneo was already asked in this session
@@ -100,6 +104,7 @@ let found = null;
 let liveFound = null;
 let pickServers = null; // lista para el selector de servidor (respaldo si el auto-elegido no responde)
 let cacheKey = null;
+let mustRefetch = false; // the view threw: «Reintentar» asks for the file again even with a fresh copy
 let raceTried = false; // first run: the race for a server ran (Spanish first, without the person choosing)
 const deferred = new Set(); // first run: the race or the automatic pick once found no time left in its tick (next tick)
 let autoPickTried = false; // first run, the race found none: the automatic pick over the health check's online list ran
@@ -135,7 +140,6 @@ function resetCaches() {
   liveFeedTried = false;
   homeLangsList = null;
   countryCards = null;
-  sportsRows = null;
   recentCards = null;
   torneoTried = null;
   caminosTried = null;
@@ -145,6 +149,14 @@ function resetCaches() {
   found = null;
   liveFound = null;
   onlyCat.clear();
+}
+
+// Lo que se intentó y no dio nada se vuelve a pedir: al abrir la página, con «Reintentar» y a los pocos minutos.
+function forgetTries() {
+  torneoTried = null;
+  for (const [lang, m] of homeRails) if (![...m.values()].some(Boolean)) { homeRails.delete(lang); homePlan.delete(lang); homeHeroDone.delete(lang); }
+  for (const [lang, plan] of homePlan) if (!plan.length) homePlan.delete(lang);
+  for (const lang of homeFeedTried) if (!homeFeedData.has(lang) && !homeRails.has(lang)) homeFeedTried.delete(lang);
 }
 
 // ---- snapshot del Home (pintado instantáneo al reabrir) ----
@@ -424,10 +436,7 @@ const checkKind = (unit) => (unit === "panels" || cat.panelsStale() ? "full" : "
 // After the content in every plan: the server list renewed once it is 6 h old (`srvs`), before the checks that probe it.
 const SRVS = "srvs";
 
-// The "torneo" Home needs a Kino that draws it: full screen on a phone, focusDetails on a TV.
-const torneoCapable = (device, caps) => Array.isArray(caps) && caps.includes(device === "tv" ? "focusDetails" : "immersive");
-
-function unitsFor(tab, lang, capable = false) {
+function unitsFor(tab, lang) {
   // First run: the race picks the server (Spanish first); if it found none, the health check, the automatic pick over the
   // accounts that answered it, and only then the manual picker.
   if (!serverChosen()) return raceTried ? ["health", "autopick", "pick"] : ["race"];
@@ -438,11 +447,8 @@ function unitsFor(tab, lang, capable = false) {
   // old (SRVS; the content's own calls keep the cached list).
   const hBefore = pickedNow ? [] : ["hcheck"];
   const hAfter = [SRVS, "health", ...dailyHealth()];
-  // With a torneo the Home comes whole from famili: no feed, no walk of the server. Without one (yet), today's units after it.
-  if (tab === "home" && capable) {
-    if (readTorneo()) return ["torneo", "recent", "sports", "caminos", SRVS, "index", ...dailyHealth()];
-    return ["torneo", ...unitsFor(tab, lang)];
-  }
+  // With a torneo the Home comes whole from famili: no feed, no walk of the server. Without one (yet), its rows after it.
+  if (tab === "home" && readTorneo()) return ["torneo", "recent", "sports", "caminos", SRVS, "index", ...dailyHealth()];
   if (tab === "home") {
     // El Home carga fila por fila: primero el plan (categorías ordenadas), luego UNA unidad por fila (`hrail:...`), que aparece
     // apenas carga; país, recientes e índice van al final. Hasta tener el plan, solo health + plan.
@@ -450,12 +456,12 @@ function unitsFor(tab, lang, capable = false) {
     // Si el feed falta/está viejo/falló, se cae a la carga en vivo progresiva (plan + una unidad por fila + hero).
     // Con el feed ya no se sondean los servidores (`health`): la pantalla está pintada y la verificación real ocurre antes de reproducir.
     // Only once a day, last (dailyHealth): the panel map and the index's server go stale otherwise.
-    if (homeFeedData.has(lang)) return [`hfeed:${lang}`, ...(countryOn() ? ["country"] : []), "recent", "sports", SRVS, "index", ...dailyHealth()];
+    if (homeFeedData.has(lang)) return ["torneo", `hfeed:${lang}`, ...(countryOn() ? ["country"] : []), "recent", "sports", SRVS, "index", ...dailyHealth()];
     const plan = homePlan.get(lang) || [];
     const railUnits = plan.map((p) => `hrail:${p.kind}:${lang}:${p.id}`);
     const heroUnit = railUnits.length ? [`hhero:${lang}`] : [];
     // hfeed va primero (no necesita el chequeo): si está el feed, el Home sale sin esperar los ~3s de "Verificando…".
-    return [`hfeed:${lang}`, ...hBefore, `hplan:${lang}`, ...railUnits, ...heroUnit, ...(countryOn() ? ["country"] : []), "recent", "sports", SRVS, "index", "health", ...dailyHealth()];
+    return ["torneo", `hfeed:${lang}`, ...hBefore, `hplan:${lang}`, ...railUnits, ...heroUnit, ...(countryOn() ? ["country"] : []), "recent", "sports", SRVS, "index", "health", ...dailyHealth()];
   }
   // Películas/Series: el feed (v2) también trae estas pestañas pre-armadas. Si la de este idioma ya está, se pinta al instante
   // y no se recorre el IPTV; si falta, se intenta el feed una vez (hfeed) y, si no llega o es v1, cae a la carga en vivo.
@@ -481,7 +487,7 @@ function memoKey(unit) {
 }
 
 function isDone(unit) {
-  if (unit === "sports") return sportsRows !== null;
+  if (unit === "sports") return matchList !== null;
   if (unit === "torneo") return torneoTried === cat.serverKey();
   if (unit === "caminos") return caminosTried === cat.serverKey();
   if (unit === "country") return countryCards !== null;
@@ -506,10 +512,10 @@ function isDone(unit) {
   return memo.has(memoKey(unit));
 }
 
-function pendingUnit(state, tab, capable) {
+function pendingUnit(state, tab) {
   const failed = state.failed || {};
   const lang = wantedLang(state);
-  return unitsFor(tab, lang, capable).find((u) => !isDone(u) && !failed[u]) || null;
+  return unitsFor(tab, lang).find((u) => !isDone(u) && !failed[u]) || null;
 }
 
 // opts.until: a deadline (ms since the epoch) for the units the first run's tick runs (the race, or the health check and the
@@ -518,23 +524,14 @@ function pendingUnit(state, tab, capable) {
 async function runUnit(unit, opts) {
   const until = (opts && opts.until) || 0;
   if (unit === "sports") {
-    const two = (n) => String(n).padStart(2, "0"); // QuickJS has no locale formatting options
-    const hhmm = (iso) => { const d = new Date(iso); return two(d.getHours()) + ":" + two(d.getMinutes()); };
     matchList = await fetchMatches();
-    sportsRows = matchList.slice(0, 6).map((m) => ({
-      id: m.id, query: matchQuery(m),
-      title: `${m.home.name} vs ${m.away.name}`,
-      subtitle: m.elapsed != null
-        ? `${m.league} · ${m.gh ?? 0}-${m.ga ?? 0} (${m.elapsed}')`
-        : `${m.league} · ${hhmm(m.date)}`,
-      logo: m.home.logo,
-    }));
   } else if (unit === "country") {
     const row = await cat.countryRow(20);
     countryCards = row ? row.items.map(cardOf) : [];
   } else if (unit === "torneo") {
     torneoTried = cat.serverKey();
-    await refreshTorneo(until ? { timeoutMs: Math.max(1000, until - Date.now()) } : {});
+    await refreshTorneo({ force: mustRefetch, ...(until ? { timeoutMs: Math.max(1000, until - Date.now()) } : {}) });
+    mustRefetch = false;
   } else if (unit === "caminos") {
     const key = (caminosTried = cat.serverKey());
     if (await loadCaminos()) caminosKey = key;
@@ -620,38 +617,60 @@ const tabOf = (state, route) => {
   return TAB_IDS.includes(state.tab) ? state.tab : TAB_IDS.includes(a.tab) ? a.tab : storedTab() || TAB_IDS[0];
 };
 
+// El Inicio sin nada que dibujar todavía: la carga, o «no llegó nada» con su Reintentar.
+function sinTitulos(c, failed, timer) {
+  const vctx = viewCtx(c);
+  const tree = failed ? (vctx.tv ? errorTv(vctx) : errorPhone(vctx)) : (vctx.tv ? cargandoTv(vctx) : cargandoPhone(vctx));
+  return { ...tree, ...timer };
+}
+const TICK = { every: { ms: POLL_MS, event: "tick" } };
+const LATER = { every: { ms: RETRY_MS, event: "hrefresh" } };
+
+// Los datos del torneo armados con las filas cargadas (src/torneoFilas.js), o null mientras no hay ninguna.
+function rowsData(lang, state) {
+  const data = tabData("home", lang, state);
+  return data ? filasTorneo({ key: cat.serverKey(), slides: data.slides, rails: data.rails, recent: recentCards || [], country: countryCards || [], langs: data.langs || [], lang: data.lang }) : null;
+}
+// Lo que todavía puede traer filas: mientras falte algo de esto, se está cargando.
+const bringsRows = (unit) => unit === "torneo" || unit === "hcheck" || /^(hfeed|hplan|hrail):/.test(unit);
+
+// El Inicio es siempre «El torneo»: con el archivo del servidor, con las filas, cargando o con su error.
+function homeView(c, state) {
+  const file = readTorneo();
+  const data = file || rowsData(wantedLang(state), state);
+  if (data) return torneoScreen(c, data, state);
+  const unit = pendingUnit(state, "home");
+  const waiting = unit !== null && bringsRows(unit);
+  return tgDecorate(sinTitulos(c, !waiting, unit !== null ? TICK : LATER), c);
+}
+
 let dbgLastView = "";
 function mainView(ctx) {
   const state = ctx.state || {};
-  // First run: "Verificando…" while the race, or the health check and the automatic pick over its answers, can still choose
+  // First run: the loading page while the race, or the health check and the automatic pick over its answers, can still choose
   // a server (Spanish first); the manual picker only when none of them found one. The 🌐 in the header changes it later.
   if (!serverChosen()) {
     const f = state.failed || {};
-    if (!raceTried) return verifyingView({ device: ctx.device });
-    if (!cat.healthReady() && !f.health) return verifyingView({ device: ctx.device });
-    if (!autoPickTried && !f.autopick) return verifyingView({ device: ctx.device });
-    return firstPickView({ servers: pickServers, failed: !!f.pick, device: ctx.device });
+    if (!raceTried || (!cat.healthReady() && !f.health) || (!autoPickTried && !f.autopick)) return sinTitulos(ctx, false, TICK);
+    if (!pickServers) return sinTitulos(ctx, !!f.pick, f.pick ? LATER : TICK);
+    return firstPickView({ servers: pickServers });
   }
   const tab = tabOf(state, ctx.route);
+  if (tab === "home") return homeView(ctx, state);
   const lang = wantedLang(state);
-  const capable = torneoCapable(ctx.device, ctx.caps);
-  const torneo = tab === "home" && capable ? readTorneo() : null;
-  if (torneo) return torneoScreen(ctx, torneo, state);
   const data = tabData(tab, lang, state);
   { const sig = tab + "|" + lang + "|" + (data ? (data.stale ? "snap" : "data:" + (data.rails || []).length) : "null") + "|" + (homeFeedData.has(lang) ? "feed" : "nofeed");
     if (sig !== dbgLastView) { dbgLastView = sig; console.log("[dbg] view tab=" + tab + " lang=" + lang + " data=" + (data ? (data.stale ? "SNAPSHOT" : "rails=" + (data.rails || []).length) : "NULL(skeleton)") + " feedForLang=" + homeFeedData.has(lang) + " movieFeedTab=" + !!feedTabFor("movies", lang)); } }
-  // Arranque rápido: con un servidor ya elegido, si hay Home que mostrar (feed pre-armado o snapshot de la última sesión),
-  // se pinta YA, sin esperar a "Verificando servidores…". El chequeo sigue corriendo por detrás (unitsFor) y la verificación
-  // real del servidor ocurre antes de reproducir (resolve). Solo se muestra "Verificando…" cuando no hay nada que pintar.
-  // Right after the first run's race picked the server (pickedNow) it already answered: the Home's loading layout, not
-  // "Verificando…", while its rows load.
-  if (!data && !pickedNow && unitsFor(tab, lang, capable).includes("hcheck") && !isDone("hcheck") && !(state.failed && state.failed.hcheck)) return tgDecorate(verifyingView({ device: ctx.device }), ctx);
-  const failed = unitsFor(tab, lang, capable).some((u) => state.failed && state.failed[u]);
-  // Telegram (owner's switch, src/telegram.js): the floating button and the welcome pop-up on the browse home, never on the gates above
+  // Arranque rápido: con un servidor ya elegido, si hay filas que mostrar (feed pre-armado o snapshot de la última sesión),
+  // se pintan YA, sin esperar a "Verificando servidores…". El chequeo sigue corriendo por detrás (unitsFor) y la verificación
+  // real del servidor ocurre antes de reproducir (resolve). Right after the first run's race picked the server (pickedNow) it
+  // already answered: the tab's loading layout, not "Verificando…".
+  if (!data && !pickedNow && unitsFor(tab, lang).includes("hcheck") && !isDone("hcheck") && !(state.failed && state.failed.hcheck)) return tgDecorate(verifyingView({ device: ctx.device }), ctx);
+  const failed = unitsFor(tab, lang).some((u) => state.failed && state.failed[u]);
+  // Telegram (owner's switch, src/telegram.js): the floating button and the welcome pop-up on the browse tabs, never on the gates above
   return tgDecorate(browseView({
-    tab, data, recent: recentCards || [], country: countryCards || [], sports: sportsRows || [],
-    loading: pendingUnit(state, tab, capable) !== null, failed: !data && failed,
-    // Con una pestaña del feed a la vista (Inicio/Películas/Series), se re-baja cada 30 min por si el Action publicó uno nuevo.
+    tab, data, loading: pendingUnit(state, tab) !== null, failed: !data && failed,
+    // Con una pestaña del feed a la vista (Películas/Series), se re-baja cada 30 min por si el Action publicó uno nuevo.
     refresh: tab !== "live" && homeFeedData.has(lang),
     device: ctx.device, caps: ctx.caps, insets: ctx.insets,
   }), ctx);
@@ -702,15 +721,17 @@ function withHomeCards(tree, t) {
 }
 
 function torneoScreen(c, data, state) {
-  const timer = pendingUnit(state, "home", true) !== null ? { every: { ms: POLL_MS, event: "tick" } } : { every: { ms: REFRESH_MS, event: "hrefresh" } };
+  const timer = pendingUnit(state, "home") !== null ? TICK : { every: { ms: REFRESH_MS, event: "hrefresh" } };
   const vctx = viewCtx(c);
   if (vctx.tv) return tgDecorate({ ...withHomeCards(VIEWS.torneoTv(vctx, data, state), data), ...timer }, c);
-  let shown = data, more = VIEWS.torneoMas(vctx, data, state);
+  // Con el Inicio armado de las filas, ellas van antes que el en vivo y «más secciones», y los partidos que sobran al final.
+  const moreOf = (d) => [...(d.filas ? filasPhone(d) : []), ...VIEWS.torneoMas(vctx, d, state), ...(d.filas ? masPartidos(vctx.matches) : [])];
+  let shown = data, more = moreOf(data);
   for (;;) {
     const tree = tgDecorate(withHomeCards({ type: "Scaffold", immersive: true, ...PLACES, ...timer, body: VIEWS.torneoPhone(vctx, shown, state, more) }, data), c);
     if (countNodes(tree) <= NODE_BUDGET) return tree;
     // Over the budget: first fewer episodes and sagas, then the last sections go.
-    if (shown === data) { shown = lighter(data); more = VIEWS.torneoMas(vctx, shown, state); continue; }
+    if (shown === data) { shown = lighter(data); more = moreOf(shown); continue; }
     if (!more.length) return tree;
     more = more.slice(0, -1);
   }
@@ -778,6 +799,11 @@ export async function screen(ctx) {
     const tree = mainView({ ...c, state });
     return state.pin ? withLast(tree, PIN_OFF) : tree;
   } catch (_) {
+    if (name === "main") {
+      try {
+        if (tabOf(state, c.route) === "home" || !serverChosen()) { mustRefetch = true; return sinTitulos(c, true, LATER); }
+      } catch (_) { /* ni la página de error: el formulario de siempre */ }
+    }
     return { type: "Column", padding: 16, children: [{ type: "settings", key: "classicForm" }] };
   }
 }
@@ -1013,6 +1039,7 @@ const events = {
     const { route, state } = ev;
     if (route && route.name && route.name !== "main") return null;
     newHomeSeed(); // cada entrada reordena el Home, para que no se vea igual que la vez anterior
+    forgetTries();
     const answer = { state: { tab: tabOf(state, route), lang: wantedLang(state), ...bump(state), failed: null } };
     // The owner's Telegram switch: its welcome only on a plain opening with a server chosen (not under the first-run gates)
     const plain = serverChosen() && tgPlainHome(ev);
@@ -1022,12 +1049,12 @@ const events = {
     return offer ? { ...out, state: { ...out.state, pin: true }, dialog: pinDialog() } : out;
   },
   tgJoin(ev) { return tgHandle(ev); },
-  tab({ value, arg, state, device, caps }) {
+  tab({ value, arg, state }) {
     const tab = TAB_IDS.includes(value) ? value : TAB_IDS.includes(arg) ? arg : null;
     if (!tab) return null;
     setStored(TAB_KEY, tab);
     const failed = { ...(state.failed || {}) };
-    for (const u of unitsFor(tab, wantedLang(state), torneoCapable(device, caps))) delete failed[u];
+    for (const u of unitsFor(tab, wantedLang(state))) delete failed[u];
     return { state: { tab, ...bump(state), failed } };
   },
   lang({ value, state }) {
@@ -1035,10 +1062,11 @@ const events = {
     setStored(LANG_KEY, value);
     return { state: { lang: value, cat: null, ...bump(state), failed: null } };
   },
-  retry({ state, device, caps }) {
+  retry({ state }) {
     const tab = tabOf(state);
     const lang = wantedLang(state);
-    for (const u of unitsFor(tab, lang, torneoCapable(device, caps))) {
+    forgetTries();
+    for (const u of unitsFor(tab, lang)) {
       const key = memoKey(u);
       if (memo.has(key) && memo.get(key).partial) memo.delete(key);
     }
@@ -1064,10 +1092,9 @@ const events = {
     cacheKey = cat.serverKey();
     return { state: { ...bump(state) } };
   },
-  async tick({ state, device, caps }) {
+  async tick({ state }) {
     const tab = tabOf(state);
-    const capable = torneoCapable(device, caps);
-    let unit = pendingUnit(state, tab, capable);
+    let unit = pendingUnit(state, tab);
     if (!unit) return null;
     const failed = { ...(state.failed || {}) };
     const t0 = Date.now();
@@ -1075,12 +1102,12 @@ const events = {
     // they fit in its 16 s (fitsFirstRun), so the first content paints right after the pick instead of after another
     // (stretched) wait.
     const until = serverChosen() ? 0 : t0 + FIRST_RUN_BUDGET_MS;
-    console.log("[dbg] tick start tab=" + tab + " wantedLang=" + wantedLang(state) + " storedLang=" + String(getStored(LANG_KEY)) + " unit=" + unit + " plan=[" + unitsFor(tab, wantedLang(state), capable).join(",") + "] feedLangs=[" + [...homeFeedData.keys()].join(",") + "] tried=[" + [...homeFeedTried].join(",") + "] server=" + cat.serverKey() + " healthReady=" + cat.healthReady());
+    console.log("[dbg] tick start tab=" + tab + " wantedLang=" + wantedLang(state) + " storedLang=" + String(getStored(LANG_KEY)) + " unit=" + unit + " plan=[" + unitsFor(tab, wantedLang(state)).join(",") + "] feedLangs=[" + [...homeFeedData.keys()].join(",") + "] tried=[" + [...homeFeedTried].join(",") + "] server=" + cat.serverKey() + " healthReady=" + cat.healthReady());
     for (;;) {
       const t1 = Date.now();
       try { await runUnit(unit, { until, lang: wantedLang(state) }); } catch (_) { failed[unit] = true; }
       console.log("[dbg] unit " + unit + " tab=" + tab + " " + (Date.now() - t1) + "ms" + (failed[unit] ? " FAILED" : ""));
-      const next = pendingUnit({ ...state, failed }, tab, capable);
+      const next = pendingUnit({ ...state, failed }, tab);
       if (!next || next === unit) break;
       if (until) { if (!fitsFirstRun(next, until)) break; }
       else if (unitCost(next) > CHEAP_MS || Date.now() - t0 + unitCost(next) > TICK_BUDGET_MS) break;
@@ -1089,11 +1116,15 @@ const events = {
     cacheKey = cat.serverKey();
     return { state: { ...bump(state), failed } };
   },
-  // Sesión larga: cada 30 min (browseView) vuelve a bajar el feed del Home por si el Action publicó uno nuevo. Nunca falla
-  // la vista: si no hay feed nuevo o el servidor cambió, se queda con lo que ya mostraba.
-  async hrefresh({ state, device, caps }) {
-    if (tabOf(state) === "home" && torneoCapable(device, caps) && readTorneo()) return (await refreshTorneo({ force: true })) ? { state: bump(state) } : null;
+  // Sesión larga: cada 30 min vuelve a pedir el archivo del Inicio (y el feed, si el Inicio sale de él) por si hay uno nuevo.
+  // Nunca falla la vista: sin nada nuevo se queda con lo que ya mostraba. Sin nada en pantalla, se intenta todo de nuevo.
+  async hrefresh({ state }) {
     const lang = wantedLang(state);
+    if (tabOf(state) === "home") {
+      if (!readTorneo() && !tabData("home", lang, state)) { forgetTries(); return { state: { ...bump(state), failed: null } }; }
+      if (await refreshTorneo({ force: true })) return { state: bump(state) };
+      if (readTorneo()) return null;
+    }
     if (!homeFeedData.has(lang)) return null;
     let feed = null;
     try { feed = await fetchHomeFeed(cat.serverKey(), lang); } catch (_) { feed = null; }
