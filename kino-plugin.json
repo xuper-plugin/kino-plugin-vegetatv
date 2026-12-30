@@ -68,10 +68,6 @@
       "insecureHttp": true
     },
     {
-      "host": "velocitystreams.site",
-      "insecureHttp": true
-    },
-    {
       "host": "ap20.fun",
       "insecureHttp": true
     },
@@ -97,6 +93,10 @@
     },
     {
       "host": "roomytv.xyz",
+      "insecureHttp": true
+    },
+    {
+      "host": "xstr.cyou",
       "insecureHttp": true
     }
   ],
