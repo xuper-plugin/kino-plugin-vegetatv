@@ -133,7 +133,7 @@ function flush() {
 function entries(m) {
   return Object.keys(m.idx).map((k) => ({ key: k, klass: classOf(k), bytes: m.idx[k][1], ts: m.idx[k][0] }));
 }
-function evict(m, list4, key) {
+function evict(m, list5, key) {
   try {
     m.storage.remove(key);
   } catch (_) {
@@ -141,8 +141,8 @@ function evict(m, list4, key) {
   delete m.idx[key];
   m.dirty = true;
   m.keys = true;
-  const i = list4.findIndex((e) => e.key === key);
-  if (i >= 0) list4.splice(i, 1);
+  const i = list5.findIndex((e) => e.key === key);
+  if (i >= 0) list5.splice(i, 1);
 }
 function put(key, value) {
   try {
@@ -165,21 +165,21 @@ function put(key, value) {
       }
       return true;
     }
-    const list4 = entries(m).filter((e) => e.key !== key);
-    const oldest = (pred) => list4.filter(pred).sort((a, b) => a.ts - b.ts)[0];
-    let used = list4.filter((e) => e.klass === klass).reduce((n, e) => n + e.bytes, 0);
+    const list5 = entries(m).filter((e) => e.key !== key);
+    const oldest = (pred) => list5.filter(pred).sort((a, b) => a.ts - b.ts)[0];
+    let used = list5.filter((e) => e.klass === klass).reduce((n, e) => n + e.bytes, 0);
     while (used + need > CLASSES[klass].budget) {
       const victim = oldest((e) => e.klass === klass);
       if (!victim) return false;
       used -= victim.bytes;
-      evict(m, list4, victim.key);
+      evict(m, list5, victim.key);
     }
-    let total = list4.reduce((n, e) => n + e.bytes, 0) + need + 2 + 32 * (list4.length + 1) + 512;
+    let total = list5.reduce((n, e) => n + e.bytes, 0) + need + 2 + 32 * (list5.length + 1) + 512;
     while (total > SOFT_CAP) {
       const victim = oldest((e) => !CLASSES[e.klass].keep && e.klass !== klass) || oldest((e) => !CLASSES[e.klass].keep);
       if (!victim) return false;
       total -= victim.bytes + 32;
-      evict(m, list4, victim.key);
+      evict(m, list5, victim.key);
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -191,7 +191,7 @@ function put(key, value) {
       } catch (_) {
         const victim = oldest((e) => !CLASSES[e.klass].keep);
         if (!victim) return false;
-        evict(m, list4, victim.key);
+        evict(m, list5, victim.key);
       }
     }
     return false;
@@ -323,9 +323,9 @@ async function readMeta(opts) {
   }
   return out;
 }
-function hasHomeFeed(paths, key, lang4) {
+function hasHomeFeed(paths, key, lang5) {
   if (!paths || !key) return false;
-  if ((lang4 === "es-419" || lang4 === "es-ES") && paths.has(`home/${key}.${lang4}.enc.json`)) return true;
+  if ((lang5 === "es-419" || lang5 === "es-ES") && paths.has(`home/${key}.${lang5}.enc.json`)) return true;
   return paths.has(`home/${key}.enc.json`);
 }
 function tabOf(t) {
@@ -334,12 +334,12 @@ function tabOf(t) {
   if (!rows2.length) return null;
   return { slides: Array.isArray(t.slides) ? t.slides : [], rows: rows2, cats: Array.isArray(t.cats) ? t.cats : [] };
 }
-async function fetchHomeFeed(serverKey2, lang4, opts) {
+async function fetchHomeFeed(serverKey2, lang5, opts) {
   if (!serverKey2) return null;
   const until = opts && opts.until || 0;
-  if (lang4 === "es-419" || lang4 === "es-ES") {
-    const own = await fetchFeedFile(serverKey2, serverKey2 + "." + lang4, until);
-    if (own && own.lang === lang4) return own;
+  if (lang5 === "es-419" || lang5 === "es-ES") {
+    const own = await fetchFeedFile(serverKey2, serverKey2 + "." + lang5, until);
+    if (own && own.lang === lang5) return own;
   }
   return fetchFeedFile(serverKey2, serverKey2, until);
 }
@@ -401,8 +401,8 @@ function readAll() {
     return [];
   }
 }
-function writeAll(list4) {
-  let kept = list4.slice(0, MAX_TOTAL);
+function writeAll(list5) {
+  let kept = list5.slice(0, MAX_TOTAL);
   let text3 = JSON.stringify(kept);
   while (jsonSize(text3) > 26 * 1024 && kept.length > 1) {
     kept = kept.slice(0, -1);
@@ -455,8 +455,8 @@ function prefixedCategory(raw) {
   if (!m) return null;
   const code = m[1].replace(/\s*\/.*$/, "").trim();
   const rest = m[2].split("|").map((p) => p.trim()).filter(Boolean).join(" \xB7 ");
-  const lang4 = PREFIX_LANG[code.toUpperCase()] || "x-" + (code.toLowerCase().replace(/[^a-z0-9]/g, "") || "otros");
-  return { lang: lang4, title: rest };
+  const lang5 = PREFIX_LANG[code.toUpperCase()] || "x-" + (code.toLowerCase().replace(/[^a-z0-9]/g, "") || "otros");
+  return { lang: lang5, title: rest };
 }
 function cleanCategoryName(name) {
   const raw = String(name || "").trim();
@@ -690,10 +690,10 @@ function validManifest(m) {
   return m.movies.parts.length + m.series.parts.length > 0;
 }
 function chainFor(rev, m) {
-  const list4 = isList(m.deltas) ? m.deltas.filter((d) => d && REV.test(d.from) && REV.test(d.to) && d.file === `delta-${d.from}-${d.to}.json`) : [];
-  const i = list4.findIndex((d) => d.from === rev);
+  const list5 = isList(m.deltas) ? m.deltas.filter((d) => d && REV.test(d.from) && REV.test(d.to) && d.file === `delta-${d.from}-${d.to}.json`) : [];
+  const i = list5.findIndex((d) => d.from === rev);
   if (i < 0) return null;
-  const chain2 = list4.slice(i);
+  const chain2 = list5.slice(i);
   for (let j = 1; j < chain2.length; j++) if (chain2[j].from !== chain2[j - 1].to) return null;
   return chain2[chain2.length - 1].to === m.revision && chain2.length <= 7 ? chain2.map((d) => ({ file: d.file, to: d.to })) : null;
 }
@@ -838,9 +838,9 @@ async function step({ budgetMs = 6e3 } = {}) {
       did = true;
       if (!validManifest(m)) throw new Error("manifiesto inv\xE1lido");
     } catch (_) {
-      const keep = st || { v: FORMAT, done: false, snap: 0 };
-      keep.retryAt = Date.now() + (first ? RETRY_FIRST_MS : RETRY_LATER_MS);
-      writeState(keep);
+      const keep2 = st || { v: FORMAT, done: false, snap: 0 };
+      keep2.retryAt = Date.now() + (first ? RETRY_FIRST_MS : RETRY_LATER_MS);
+      writeState(keep2);
       return "error";
     }
     if (st && st.done && st.rev === m.revision) {
@@ -1164,17 +1164,17 @@ async function resolveIdxRef(ref, fetchCategory2, moreCats) {
     }
     return fallback;
   };
-  let list4 = [];
+  let list5 = [];
   if (typeof moreCats === "function") {
     const names = (await indexCategoryNames())[p.kind === "movies" ? "vod" : "series"];
     const wanted = p.cats.map((id) => names[id]).filter(Boolean).map((e) => [String(e[0]), String(e[1])]);
     try {
-      list4 = await moreCats(p.kind, wanted);
+      list5 = await moreCats(p.kind, wanted);
     } catch (_) {
-      list4 = [];
+      list5 = [];
     }
-    const same2 = Number(list4.matched) || 0;
-    for (const cat of list4.slice(0, same2)) {
+    const same2 = Number(list5.matched) || 0;
+    for (const cat of list5.slice(0, same2)) {
       const r = await look(cat);
       if (r) return r;
     }
@@ -1185,7 +1185,7 @@ async function resolveIdxRef(ref, fetchCategory2, moreCats) {
   }
   if (typeof moreCats === "function") {
     const deadline = Date.now() + 12e3;
-    const rest = list4.filter((c) => !seen.has(String(c))).slice(0, 16);
+    const rest = list5.filter((c) => !seen.has(String(c))).slice(0, 16);
     for (let i = 0; i < rest.length && Date.now() < deadline; i += 3) {
       const found2 = await Promise.all(rest.slice(i, i + 3).map(look));
       const r = found2.find(Boolean);
@@ -1217,11 +1217,11 @@ var yearOfResult = (r) => {
   return /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : 0;
 };
 function pickTmdbFull(results, entry) {
-  const list4 = Array.isArray(results) ? results : [];
+  const list5 = Array.isArray(results) ? results : [];
   const okYear = (r) => !entry.year || !yearOfResult(r) || Math.abs(yearOfResult(r) - entry.year) <= 1;
-  const same2 = list4.filter((r) => [r.title, r.name, r.original_title, r.original_name].some((t) => t && findKey(t) === entry.find) && okYear(r));
+  const same2 = list5.filter((r) => [r.title, r.name, r.original_title, r.original_name].some((t) => t && findKey(t) === entry.find) && okYear(r));
   if (same2.length) return same2[0];
-  if (list4.length === 1 && okYear(list4[0]) && entry.year) return list4[0];
+  if (list5.length === 1 && okYear(list5[0]) && entry.year) return list5[0];
   return null;
 }
 var POSTER = "https://image.tmdb.org/t/p/w342";
@@ -1682,7 +1682,7 @@ var CHANNELS = ["abc", "fox", "nbc", "cbs", "tnt", "amc", "fx", "the cw", "syfy"
 var VOD_GENRES = ["accion", "action", "comedia", "comedy", "terror", "horror", "drama", "animacion", "animation", "aventura", "adventure", "ciencia ficcion", "science fiction", "suspenso", "thriller", "romance", "familia", "family", "crimen", "crime", "fantasia", "fantasy", "misterio", "mystery", "belica", "war", "documental", "documentary", "historia", "history", "musica", "music", "western"];
 var SERIES_GENRES = ["novelas", "telenovelas", "series animadas", "animadas", "series anime", "anime", "series documentales", "docuseries", "series dramas", "k dramas", "turkas", "latinas", "series retro", "variadas"];
 var hasWord = (t, w) => (" " + t + " ").includes(" " + w + " ");
-var indexIn = (list4, t) => list4.findIndex((w) => hasWord(t, w));
+var indexIn = (list5, t) => list5.findIndex((w) => hasWord(t, w));
 function groupOf(kind, title2) {
   const t = normKey(title2);
   if (ESTRENOS.test(t)) {
@@ -1713,9 +1713,9 @@ function liveGroupOf(title2, country, genre) {
   return "otros";
 }
 function fallbackVod(kind, id, name, i) {
-  const { title: title2, lang: lang4 } = cleanCategoryName(name);
+  const { title: title2, lang: lang5 } = cleanCategoryName(name);
   const { group } = groupOf(kind, title2);
-  return { id: String(id), name, title: titleCase(title2), lang: lang4, group, order: GROUP_ORDER[kind].indexOf(group) * 1e4 + 9e3 + Math.min(i, 999), home: false, adult: isAdultName(name), known: false };
+  return { id: String(id), name, title: titleCase(title2), lang: lang5, group, order: GROUP_ORDER[kind].indexOf(group) * 1e4 + 9e3 + Math.min(i, 999), home: false, adult: isAdultName(name), known: false };
 }
 function fallbackLive(name, i) {
   const title2 = prettyLiveTitle(name);
@@ -1731,20 +1731,20 @@ var langRank = (l) => {
   return i < 0 ? LANG_ORDER.length : i;
 };
 var SEARCH_GROUPS = ["generos", "estrenos", "plataformas", "canales", "otros"];
-function mergeVod(kind, list4, { showAdult: showAdult2 = false, table = null } = {}) {
+function mergeVod(kind, list5, { showAdult: showAdult2 = false, table = null } = {}) {
   const T = table || (kind === "vod" ? VOD : SERIES);
   const seen = /* @__PURE__ */ new Set();
   const out = [];
-  (Array.isArray(list4) ? list4 : []).forEach((c, i) => {
+  (Array.isArray(list5) ? list5 : []).forEach((c, i) => {
     const id = String(c.category_id || "");
     const name = String(c.category_name || "").trim();
     if (!id || !name) return;
     const e = T[id];
     let cat;
     if (e && normKey(cleanCategoryName(name).title) === normKey(e[0])) {
-      const [title2, lang4, group, order, flags] = e;
+      const [title2, lang5, group, order, flags] = e;
       if (flags.includes("h")) return;
-      cat = { id, name, title: title2, lang: lang4, group, order, home: flags.includes("H"), adult: flags.includes("a"), known: true };
+      cat = { id, name, title: title2, lang: lang5, group, order, home: flags.includes("H"), adult: flags.includes("a"), known: true };
       if (/^\s*\|/.test(name)) {
         const p = cleanCategoryName(name);
         cat.lang = p.lang;
@@ -1762,10 +1762,10 @@ function mergeVod(kind, list4, { showAdult: showAdult2 = false, table = null } =
 }
 var searchOrder = (cats) => [...cats].sort((a, b) => Number(a.adult) - Number(b.adult) || langRank(a.lang) - langRank(b.lang) || SEARCH_GROUPS.indexOf(a.group) - SEARCH_GROUPS.indexOf(b.group) || a.order - b.order);
 var homeOrder = (cats) => [...cats.filter((c) => c.home && !c.adult), ...cats.filter((c) => !(c.home && !c.adult) && !c.adult)];
-function mergeLive(list4, { showAdult: showAdult2 = false } = {}) {
+function mergeLive(list5, { showAdult: showAdult2 = false } = {}) {
   const seen = /* @__PURE__ */ new Map();
   const out = [];
-  (Array.isArray(list4) ? list4 : []).forEach((c, i) => {
+  (Array.isArray(list5) ? list5 : []).forEach((c, i) => {
     const id = String(c.category_id || "");
     const name = String(c.category_name || "").trim();
     if (!id || !name) return;
@@ -1808,12 +1808,9 @@ var TEXTS = Object.freeze({
   close: ["Cerrar", "Close"],
   settings: ["Ajustes", "Settings"],
   pin: ["Agregar a la pantalla de inicio", "Add to home screen"],
-  recent: ["Continuar viendo", "Continue watching"],
   featured: ["Destacados", "Featured"],
   menu: ["Men\xFA", "Menu"],
   live: ["En vivo", "Live"],
-  sports: ["\u26BD Partidos de hoy", "\u26BD Today's matches"],
-  liveCountry: ["Canales de tu pa\xEDs", "Channels from your country"],
   liveSearchHint: ["Buscar un canal", "Search a channel"],
   liveCategory: ["Categor\xEDa", "Category"],
   liveEmpty: ["No hay canales para mostrar.", "No channels to show."],
@@ -1868,9 +1865,9 @@ function twin(key, prop = "text", vars) {
   const [es, en] = TEXTS[key] || [key, key];
   return { [prop]: fill(es, vars), [prop + "En"]: fill(en, vars) };
 }
-var say = (key, lang4, vars) => {
+var say = (key, lang5, vars) => {
   const [es, en] = TEXTS[key] || [key, key];
-  return fill(lang4 === "en" ? en : es, vars);
+  return fill(lang5 === "en" ? en : es, vars);
 };
 
 // src/version.js
@@ -2188,11 +2185,11 @@ function parseChannelTok(tok) {
 }
 var LADDER = { sd: 0, hd: 1, fhd: 2, "4k": 3 };
 var NO_Q_ORDER = ["", "fhd", "hd", "4k", "sd"];
-function matchChannel(tok, list4) {
+function matchChannel(tok, list5) {
   const src = parseChannelTok(tok);
   if (!src || !src.key) return { why: "bad" };
   const cands = [];
-  for (const s of Array.isArray(list4) ? list4 : []) {
+  for (const s of Array.isArray(list5) ? list5 : []) {
     const id = String(s && s.stream_id || "");
     if (!/^\d+$/.test(id)) continue;
     const n = normChannel(s.name);
@@ -2263,11 +2260,11 @@ function parseCategoryTok(tok) {
   return { cc: p[0] === "_" ? "" : p[0], topic, event: [...topic].some((w) => EVENT_STEMS.has(w)) };
 }
 var sameCategory = (tok, name) => !!tok && categoryTok(name) === tok;
-function matchCategory(tok, list4) {
+function matchCategory(tok, list5) {
   const src = parseCategoryTok(tok);
   if (!src || src.event || !isConcrete(src.cc)) return null;
   let best = null;
-  for (const c of Array.isArray(list4) ? list4 : []) {
+  for (const c of Array.isArray(list5) ? list5 : []) {
     const id = String(c && c.category_id || "");
     if (!id) continue;
     const n = normCategory(c.category_name);
@@ -2439,11 +2436,11 @@ function createLiveFailover(deps) {
       if (Array.isArray(data) && typeof deps.keepList === "function") deps.keepList(srv, catId, data);
     }
     if (!Array.isArray(data)) return null;
-    const list4 = data.map((s) => ({ stream_id: String(s && s.stream_id || ""), name: String(s && s.name || "") }));
+    const list5 = data.map((s) => ({ stream_id: String(s && s.stream_id || ""), name: String(s && s.name || "") }));
     lists.delete(key);
-    lists.set(key, { ts: now(), list: list4 });
+    lists.set(key, { ts: now(), list: list5 });
     trim(lists, 8);
-    return list4;
+    return list5;
   }
   const catsFrom = (data) => data.map((c) => ({ category_id: String(c && c.category_id || ""), category_name: String(c && c.category_name || "") }));
   function memoCats(k, cats) {
@@ -2486,9 +2483,9 @@ function createLiveFailover(deps) {
     const cats = await catsOf(ctx, srv);
     if (!cats) return null;
     const c = matchCategory(r.catTok, cats);
-    const list4 = c ? await listOf(ctx, srv, c.id) : null;
-    if (c && !list4) return null;
-    const m = c ? matchChannel(r.tok, list4) : { why: "none" };
+    const list5 = c ? await listOf(ctx, srv, c.id) : null;
+    if (c && !list5) return null;
+    const m = c ? matchChannel(r.tok, list5) : { why: "none" };
     if (!m.id) {
       negName.set(neg, now());
       trim(negName, 32);
@@ -2499,9 +2496,9 @@ function createLiveFailover(deps) {
   async function verify(ctx, srv, r, P) {
     const vk = keyOf(srv) + "|" + P;
     if (fresh(verified.get(vk), VERIFIED_MS)) return true;
-    const list4 = await listOf(ctx, srv, r.catId);
-    if (!list4) return null;
-    const entry = list4.find((s) => s.stream_id === r.id);
+    const list5 = await listOf(ctx, srv, r.catId);
+    if (!list5) return null;
+    const entry = list5.find((s) => s.stream_id === r.id);
     if (!entry || r.tok && !matchChannel(r.tok, [entry]).id) return false;
     verified.set(vk, now());
     trim(verified, 64);
@@ -2512,13 +2509,13 @@ function createLiveFailover(deps) {
     const c = cats && cats.find((x) => String(x.category_id) === r.catId);
     return !!c && (!named(r) || sameCategory(r.catTok, c.category_name));
   }
-  async function originOf(ctx, r, active, list4, map) {
+  async function originOf(ctx, r, active, list5, map) {
     const own = deps.cachedCats(active);
     if (!own || listsCategory(own, r)) return { srv: active };
     const ap = panelOf(keyOf(active), map);
     let sure = false;
     if (named(r)) {
-      for (const s of list4) {
+      for (const s of list5) {
         if (s === active || !listsCategory(deps.cachedCats(s), r)) continue;
         if (usable(s, now())) return { srv: s };
         const sp2 = panelOf(keyOf(s), map);
@@ -2666,10 +2663,10 @@ function createLiveFailover(deps) {
     const t0 = now();
     let r = parseLiveRef(ref);
     if (!r) throw deps.notFound();
-    const { list: list4, idx } = await deps.servers();
-    if (!Array.isArray(list4) || !list4.length) throw deps.unavailable();
-    const active = list4[idx] || list4[0];
-    const byKey = new Map(list4.map((s) => [keyOf(s), s]));
+    const { list: list5, idx } = await deps.servers();
+    if (!Array.isArray(list5) || !list5.length) throw deps.unavailable();
+    const active = list5[idx] || list5[0];
+    const byKey = new Map(list5.map((s) => [keyOf(s), s]));
     const map = readPanels();
     const rank2 = rankWith(active);
     const ctx = { left: MAX_PER_RESOLVE, until: t0 + DEADLINE_MS, probes: [], st: { spent: [] } };
@@ -2678,7 +2675,7 @@ function createLiveFailover(deps) {
       const st2 = chainState(P2 + "|" + r.id, t0);
       return answer(st2, { srv: active, id: r.id }, P2, r, P2 + "|" + r.id, byKey, map, rank2, null);
     }
-    let where = await originOf(ctx, r, active, list4, map);
+    let where = await originOf(ctx, r, active, list5, map);
     if (where.foreign) {
       const fk = "f|" + keyOf(active) + "|" + r.catId + "|" + r.id;
       const hit = nameHits.get(fk);
@@ -2945,10 +2942,10 @@ var LABELS = {
   vip: ["VIP", "VIP"],
   ppv: ["PPV", "PPV"]
 };
-var labelOf = (key, lang4) => {
+var labelOf = (key, lang5) => {
   if (String(key).startsWith("=")) return String(key).slice(1);
   const l = LABELS[key];
-  return l ? l[lang4 === "en" ? 1 : 0] : String(key).toUpperCase();
+  return l ? l[lang5 === "en" ? 1 : 0] : String(key).toUpperCase();
 };
 var NAME_SEP = "(?:\\s*" + BAR + "+\\s*|\\s*:\\s*|\\s*[\u2022\xB7\u25CF\u25AA\u25BA\xBB\u27A4]\\s*)";
 var LEAD_NAME = new RegExp("^\\s*(?:" + OPEN + "\\s*([\\p{L} .'\u2019]{3,24}?)\\s*" + CLOSE + "\\s*|([\\p{L} .'\u2019]{3,24}?)" + NAME_SEP + ")", "u");
@@ -3072,9 +3069,9 @@ function clean(raw) {
   if (!HAS_TEXT.test(s)) return { title: original, marks: [] };
   return { title: s, marks: [...new Set(marks)] };
 }
-function channelTitles(names, { cat = "", lang: lang4 = "es" } = {}) {
-  const list4 = Array.isArray(names) ? names : [];
-  const parsed = list4.map(cleanChannelTitle);
+function channelTitles(names, { cat = "", lang: lang5 = "es" } = {}) {
+  const list5 = Array.isArray(names) ? names : [];
+  const parsed = list5.map(cleanChannelTitle);
   const out = parsed.map((p) => p.title);
   const groups2 = /* @__PURE__ */ new Map();
   parsed.forEach((p, i) => {
@@ -3085,13 +3082,13 @@ function channelTitles(names, { cat = "", lang: lang4 = "es" } = {}) {
   });
   const own = String(cat || "").toLowerCase();
   for (const g of groups2.values()) {
-    if (g.length < 2 || new Set(g.map((i) => normName2(list4[i]))).size < 2) continue;
+    if (g.length < 2 || new Set(g.map((i) => normName2(list5[i]))).size < 2) continue;
     const common = new Set(parsed[g[0]].marks.filter((k) => g.every((i) => parsed[i].marks.includes(k))));
     const extra = (i) => parsed[i].marks.filter((k) => k !== own && !common.has(k));
     if (new Set(g.map((i) => extra(i).join("+"))).size < 2) continue;
     for (const i of g) {
       const e = extra(i);
-      if (e.length) out[i] = parsed[i].title + " \xB7 " + e.map((k) => labelOf(k, lang4)).join(" \xB7 ");
+      if (e.length) out[i] = parsed[i].title + " \xB7 " + e.map((k) => labelOf(k, lang5)).join(" \xB7 ");
     }
   }
   return out;
@@ -3102,9 +3099,9 @@ function cleanCards(cards2, opts) {
   const titles = channelTitles(cards2.map((c) => c && typeof c.title === "string" ? c.title : ""), opts);
   return cards2.map((c, i) => c && typeof c.title === "string" && titles[i] !== c.title ? { ...c, title: titles[i] } : c);
 }
-function cleanRails(rails, lang4) {
+function cleanRails(rails, lang5) {
   if (!Array.isArray(rails)) return rails;
-  return rails.map((r) => r && Array.isArray(r.items) ? { ...r, items: cleanCards(r.items, { cat: categoryKey(r.title), lang: lang4 }) } : r);
+  return rails.map((r) => r && Array.isArray(r.items) ? { ...r, items: cleanCards(r.items, { cat: categoryKey(r.title), lang: lang5 }) } : r);
 }
 
 // src/catalog.js
@@ -3194,13 +3191,13 @@ async function fetchServerList(opts) {
       }
       throw kino.error("unavailable", "bootstrap " + r.status, { userMessage: "No se pudo conectar con el servicio." });
     }
-    let list4 = [];
-    if (typeof data.servers_text === "string" && data.servers_text.trim()) list4 = parseServers(data.servers_text);
-    if (!list4.length && typeof data.servers_url === "string" && data.servers_url.trim()) {
+    let list5 = [];
+    if (typeof data.servers_text === "string" && data.servers_text.trim()) list5 = parseServers(data.servers_text);
+    if (!list5.length && typeof data.servers_url === "string" && data.servers_url.trim()) {
       const r2 = await kino.fetch(data.servers_url, { headers: { ...vegetaHeaders(code), "Accept": "text/plain" }, ...t });
-      if (r2.ok) list4 = parseServers(r2.text());
+      if (r2.ok) list5 = parseServers(r2.text());
     }
-    if (!list4.length) {
+    if (!list5.length) {
       const want = Math.max(Number(data.minimum_version_code) || 0, Number(data.latest_version_code) || 0);
       if (attempt === 0 && want > Number(code)) {
         code = String(want);
@@ -3209,7 +3206,7 @@ async function fetchServerList(opts) {
       throw kino.error("unavailable", "bootstrap: sin servidores", { userMessage: "El servicio no tiene servidores disponibles." });
     }
     put("vcode", String(code));
-    return list4.slice(0, MAX_SERVERS);
+    return list5.slice(0, MAX_SERVERS);
   }
   throw kino.error("unavailable", "bootstrap: sin servidores", { userMessage: "El servicio no tiene servidores disponibles." });
 }
@@ -3282,8 +3279,8 @@ async function loadServers(force, opts) {
   const ttl = opts && opts.stale ? SRVS_STALE_MS : CACHE_TTL_MS;
   if (!force && usableList && cached.ts && cached.v === SRVS_V && Date.now() - cached.ts < ttl) return cached;
   try {
-    const list4 = await fetchServerList(opts);
-    const st = carryOver(usableList ? cached : null, { ts: Date.now(), list: list4, idx: 0, ok: false, v: SRVS_V });
+    const list5 = await fetchServerList(opts);
+    const st = carryOver(usableList ? cached : null, { ts: Date.now(), list: list5, idx: 0, ok: false, v: SRVS_V });
     writeSrvs(st);
     return st;
   } catch (e) {
@@ -3348,13 +3345,13 @@ async function callServer(srv, action3, extra, opts) {
 function rememberProbeCats(srv, data) {
   const k = keyOf(srv);
   if (!k || !Array.isArray(data) || !data.length) return;
-  const list4 = data.map((c) => ({ category_id: String(c.category_id || ""), category_name: String(c.category_name || "").trim() }));
-  if (serverKey() === k) catMemo[PROBE_KIND] = { key: k, ts: Date.now(), list: list4 };
-  putCats(PROBE_KIND, k, list4);
+  const list5 = data.map((c) => ({ category_id: String(c.category_id || ""), category_name: String(c.category_name || "").trim() }));
+  if (serverKey() === k) catMemo[PROBE_KIND] = { key: k, ts: Date.now(), list: list5 };
+  putCats(PROBE_KIND, k, list5);
 }
 var CATS_REWRITE_MS = 60 * 60 * 1e3;
-function putCats(kind, k, list4) {
-  const l = list4.map((c) => [c.category_id, c.category_name]);
+function putCats(kind, k, list5) {
+  const l = list5.map((c) => [c.category_id, c.category_name]);
   try {
     const o = JSON.parse(kino.storage.get("cats:" + kind + ":" + k) || "null");
     if (o && Array.isArray(o.l) && Date.now() - o.ts < CATS_REWRITE_MS && JSON.stringify(o.l) === JSON.stringify(l)) return;
@@ -3763,16 +3760,16 @@ function activeConfirmed() {
 var FIT_MIN = 0.8;
 var INDEX_NAMES_TIMEOUT_MS = 4e3;
 var sameIndexName = (name, e) => !!name && Array.isArray(e) && normKey(cleanCategoryName(name).title) === normKey(e[0]);
-async function indexFitsFrom(answers, list4, prevIx, until) {
+async function indexFitsFrom(answers, list5, prevIx, until) {
   const src = indexSource();
   if (!src) return null;
   const left = until - Date.now();
   const names = left >= 1e3 ? await indexCategoryNames({ timeoutMs: Math.min(INDEX_NAMES_TIMEOUT_MS, left), cacheMiss: false }).catch(() => null) : null;
   const entries2 = Object.entries(names && names.vod || {});
   if (!entries2.length) return prevIx && prevIx.src === src ? prevIx : null;
-  const idxKey = keyOf(list4.find((s) => indexFitsServer(s.url)));
+  const idxKey = keyOf(list5.find((s) => indexFitsServer(s.url)));
   const scored = [];
-  list4.forEach((s, i) => {
+  list5.forEach((s, i) => {
     const data = answers.get(keyOf(s));
     if (!Array.isArray(data)) return;
     const byId = new Map(data.map((c) => [String(c.category_id || ""), String(c.category_name || "")]));
@@ -3845,7 +3842,7 @@ async function healthCheck(opts = {}) {
   const until = Math.min(Date.now() + HEALTH_DEADLINE_MS, opts.until || Infinity);
   try {
     const st = await loadServers(false, { timeoutMs: LIST_TIMEOUT_MS });
-    const list4 = st.list || [];
+    const list5 = st.list || [];
     const sets = /* @__PURE__ */ new Map();
     const answers = /* @__PURE__ */ new Map();
     const answered = /* @__PURE__ */ new Set();
@@ -3866,7 +3863,7 @@ async function healthCheck(opts = {}) {
       }
     });
     pickAnswers = st.chosen ? null : { at: Date.now(), answers };
-    return await afterCheck(st, list4, { sets, answers, answered, unprobed, until });
+    return await afterCheck(st, list5, { sets, answers, answered, unprobed, until });
   } catch (_) {
     try {
       put(HEALTH_KEY, JSON.stringify({ ts: Date.now(), online: [] }));
@@ -3880,23 +3877,23 @@ async function healthCheck(opts = {}) {
   }
 }
 function checkOrder(st) {
-  const list4 = st.list || [];
-  const first = new Set([keyOf(list4[st.idx]), st.chosen].filter(Boolean));
-  return [...list4.filter((s) => first.has(keyOf(s))), ...list4.filter((s) => !first.has(keyOf(s)))];
+  const list5 = st.list || [];
+  const first = new Set([keyOf(list5[st.idx]), st.chosen].filter(Boolean));
+  return [...list5.filter((s) => first.has(keyOf(s))), ...list5.filter((s) => !first.has(keyOf(s)))];
 }
-async function afterCheck(st, list4, { sets, answers, answered, unprobed, until }) {
-  const online = list4.filter((s) => answered.has(s.url)).map((s) => s.url);
+async function afterCheck(st, list5, { sets, answers, answered, unprobed, until }) {
+  const online = list5.filter((s) => answered.has(s.url)).map((s) => s.url);
   const now = Date.now();
-  put(HEALTH_KEY, JSON.stringify({ ts: now, online: list4.filter((s) => answered.has(s.url) || unprobed.has(s.url)).map((s) => s.url) }));
+  put(HEALTH_KEY, JSON.stringify({ ts: now, online: list5.filter((s) => answered.has(s.url) || unprobed.has(s.url)).map((s) => s.url) }));
   let map = readPanels();
   if (sets && !sets.size) panelsRetryAt = now + PANELS_RETRY_MS;
   else if (sets) {
     const prev = map;
     map = groupPanels(sets, prev, now);
-    const ix = await indexFitsFrom(answers, list4, prev && prev.ix, until);
+    const ix = await indexFitsFrom(answers, list5, prev && prev.ix, until);
     if (ix) map.ix = ix;
     writePanels(map);
-    const ixHome = ix && ix.home ? list4.find((s) => keyOf(s) === ix.home) : null;
+    const ixHome = ix && ix.home ? list5.find((s) => keyOf(s) === ix.home) : null;
     if (ixHome && answers.has(ix.home)) rememberProbeCats(ixHome, answers.get(ix.home));
   }
   const fresh = readSrvs() || st;
@@ -3950,8 +3947,8 @@ async function healthStep({ kind = "live" } = {}) {
     }));
     if (r.next < r.order.length) return "more";
     round = null;
-    const list4 = r.st.list || [];
-    await afterCheck(r.st, list4, { sets: full ? r.sets : null, answers: r.answers, answered: r.answered, unprobed: /* @__PURE__ */ new Set(), until: Date.now() + INDEX_NAMES_TIMEOUT_MS });
+    const list5 = r.st.list || [];
+    await afterCheck(r.st, list5, { sets: full ? r.sets : null, answers: r.answers, answered: r.answered, unprobed: /* @__PURE__ */ new Set(), until: Date.now() + INDEX_NAMES_TIMEOUT_MS });
     return "done";
   } catch (_) {
     round = null;
@@ -4144,13 +4141,13 @@ function genreOf(name) {
   if (/serie/.test(n)) return "series";
   return void 0;
 }
-async function pool(list4, limit, fn) {
-  const out = new Array(list4.length);
+async function pool(list5, limit, fn) {
+  const out = new Array(list5.length);
   let next = 0;
-  await Promise.all(Array.from({ length: Math.min(limit, list4.length) }, async () => {
-    while (next < list4.length) {
+  await Promise.all(Array.from({ length: Math.min(limit, list5.length) }, async () => {
+    while (next < list5.length) {
       const i = next++;
-      out[i] = await fn(list4[i], i);
+      out[i] = await fn(list5[i], i);
     }
   }));
   return out;
@@ -4214,19 +4211,19 @@ async function categoryList(kind, srv, opts) {
     try {
       const o = JSON.parse(kino.storage.get("cats:" + kind + ":" + key) || "null");
       if (o && Array.isArray(o.l) && Date.now() - o.ts < CACHE_TTL_MS) {
-        const list5 = o.l.map(([category_id, category_name]) => ({ category_id, category_name }));
-        if (!srv) catMemo[kind] = { key, ts: o.ts, list: list5 };
-        return list5;
+        const list6 = o.l.map(([category_id, category_name]) => ({ category_id, category_name }));
+        if (!srv) catMemo[kind] = { key, ts: o.ts, list: list6 };
+        return list6;
       }
     } catch (_) {
     }
   }
   const data = srv ? await callServer(srv, CAT_ACTIONS[kind], {}, { timeoutMs: opts && opts.timeoutMs || EXPLICIT_TIMEOUT_MS }) : await api(CAT_ACTIONS[kind], {}, opts);
-  const list4 = (Array.isArray(data) ? data : []).map((c) => ({ category_id: String(c.category_id || ""), category_name: String(c.category_name || "").trim() }));
+  const list5 = (Array.isArray(data) ? data : []).map((c) => ({ category_id: String(c.category_id || ""), category_name: String(c.category_name || "").trim() }));
   const now = srv ? key : serverKey();
-  if (!srv) catMemo[kind] = { key: now, ts: Date.now(), list: list4 };
-  putCats(kind, now, list4);
-  return list4;
+  if (!srv) catMemo[kind] = { key: now, ts: Date.now(), list: list5 };
+  putCats(kind, now, list5);
+  return list5;
 }
 function categoriesCached(kind) {
   const key = serverKey();
@@ -4248,12 +4245,12 @@ async function loadRailsInfo(kind, maxRails, perRail, opts = {}) {
   const hasEs = cats.some((c) => c.lang === "es-419" || c.lang === "es-ES");
   const extra = [...new Set(cats.map((c) => c.lang).filter((l) => /^x-/.test(l)))].sort((a, b) => langLabel(a)[0].localeCompare(langLabel(b)[0]));
   const langs = [...LANG_ORDER.filter((l) => l === "es" ? hasEs : cats.some((c) => c.lang === l)), ...extra];
-  const lang4 = opts.lang && langs.includes(opts.lang) ? opts.lang : langs[0] || null;
+  const lang5 = opts.lang && langs.includes(opts.lang) ? opts.lang : langs[0] || null;
   let inLang = cats;
-  if (lang4 === "es") {
+  if (lang5 === "es") {
     const seenTitle = /* @__PURE__ */ new Set();
     inLang = cats.filter((c) => (c.lang === "es-419" || c.lang === "es-ES") && !seenTitle.has(c.title.toLowerCase()) && seenTitle.add(c.title.toLowerCase()));
-  } else if (lang4) inLang = cats.filter((c) => c.lang === lang4);
+  } else if (lang5) inLang = cats.filter((c) => c.lang === lang5);
   const ordered = opts.home ? homeOrder(inLang) : inLang.filter((c) => !c.adult);
   const offset = Math.max(0, opts.offset || 0);
   const only = opts.only ? String(opts.only) : "";
@@ -4296,25 +4293,25 @@ async function loadRailsInfo(kind, maxRails, perRail, opts = {}) {
   }
   if (!rails.length && failed) throw kino.error("unavailable", "ninguna categor\xEDa carg\xF3", { userMessage: "No se pudo cargar el cat\xE1logo." });
   if (!opts.noEnrich) await enrichTmdb(rails.slice(0, vod ? 2 : 1).flatMap((r) => r.items.slice(0, 8)), { max: vod ? 16 : 8, budgetMs: 2500 });
-  return { rails, langs, lang: lang4, failed, hasMore, next: offset + maxRails, cats: catsList };
+  return { rails, langs, lang: lang5, failed, hasMore, next: offset + maxRails, cats: catsList };
 }
 async function homeRailPlan(kind, max, wantLang) {
   const cats = await mergedVod(kind);
   const hasEs = cats.some((c) => c.lang === "es-419" || c.lang === "es-ES");
   const extra = [...new Set(cats.map((c) => c.lang).filter((l) => /^x-/.test(l)))].sort((a, b) => langLabel(a)[0].localeCompare(langLabel(b)[0]));
   const langs = [...LANG_ORDER.filter((l) => l === "es" ? hasEs : cats.some((c) => c.lang === l)), ...extra];
-  const lang4 = wantLang && langs.includes(wantLang) ? wantLang : langs[0] || null;
+  const lang5 = wantLang && langs.includes(wantLang) ? wantLang : langs[0] || null;
   let inLang = cats;
-  if (lang4 === "es") {
+  if (lang5 === "es") {
     const seen = /* @__PURE__ */ new Set();
     inLang = cats.filter((c) => (c.lang === "es-419" || c.lang === "es-ES") && !seen.has(c.title.toLowerCase()) && seen.add(c.title.toLowerCase()));
-  } else if (lang4) inLang = cats.filter((c) => c.lang === lang4);
+  } else if (lang5) inLang = cats.filter((c) => c.lang === lang5);
   const ordered = homeOrder(inLang);
-  return { lang: lang4, langs, cats: ordered.slice(0, max).map((c) => ({ id: c.id, title: c.title })) };
+  return { lang: lang5, langs, cats: ordered.slice(0, max).map((c) => ({ id: c.id, title: c.title })) };
 }
-async function oneRail(kind, catId, perRail, lang4) {
+async function oneRail(kind, catId, perRail, lang5) {
   try {
-    const info2 = await loadRailsInfo(kind, 1, perRail, { lang: lang4, only: catId, noEnrich: true });
+    const info2 = await loadRailsInfo(kind, 1, perRail, { lang: lang5, only: catId, noEnrich: true });
     return info2.rails[0] || null;
   } catch (_) {
     return null;
@@ -4343,7 +4340,7 @@ async function home() {
   const series = await loadRailsInfo("series", 4, HOME_PREVIEW, { home: true }).catch(() => ({ rails: [] }));
   const live = await countryRow().catch(() => null);
   await indexing;
-  const rows2 = [...vod.rails, ...series.rails].map(({ lang: lang4, ...r }) => r);
+  const rows2 = [...vod.rails, ...series.rails].map(({ lang: lang5, ...r }) => r);
   if (!rows2.length) throw kino.error("unavailable", "sin contenido", { userMessage: "Sin contenido disponible por ahora." });
   if (live) rows2.push({ id: live.id, title: live.title, genre: "tv", ref: live.ref, items: live.items });
   console.log("[dbg] home() de Kino: fin rows=" + rows2.length + " " + (Date.now() - dbgT) + "ms");
@@ -4522,7 +4519,7 @@ async function liveCats(opts) {
   liveCatsMemo = { key: serverKey(), ts: Date.now(), list: merged };
   return merged;
 }
-var visibleLive = (list4) => showAdult() ? list4 : list4.filter((c) => !c.adult);
+var visibleLive = (list5) => showAdult() ? list5 : list5.filter((c) => !c.adult);
 async function liveCategories() {
   return visibleLive(await liveCats()).map((c) => ({
     id: c.id,
@@ -4607,7 +4604,7 @@ async function liveSearchDetailed({ query }, { budgetMs = 11e3 } = {}) {
         return [];
       }
     }));
-    for (const list4 of batch) for (const it of list4) if (items.length < LIMIT && !seen.has(it.id)) {
+    for (const list5 of batch) for (const it of list5) if (items.length < LIMIT && !seen.has(it.id)) {
       seen.add(it.id);
       items.push(it);
     }
@@ -4769,8 +4766,8 @@ function buildAlternatives(availId, activeKey, makeRef) {
   return [...known, ...unknown].slice(0, 12).map((e) => ({ label: label2(e), ref: e.ref }));
 }
 function episodeExtIn(data, epId, hintExt) {
-  for (const list4 of Object.values(data && data.episodes || {})) {
-    for (const e of Array.isArray(list4) ? list4 : []) {
+  for (const list5 of Object.values(data && data.episodes || {})) {
+    for (const e of Array.isArray(list5) ? list5 : []) {
       if (String(e.id) === epId) return String(e.info && e.info.container_extension || e.container_extension || hintExt || "mp4");
     }
   }
@@ -4866,9 +4863,9 @@ var cachedCatsAt = (srv) => {
 function rememberLiveCats(srv, data) {
   const k = keyOf(srv);
   if (!k || !Array.isArray(data) || !data.length) return;
-  const list4 = data.map((c) => ({ category_id: String(c.category_id || ""), category_name: String(c.category_name || "").trim() }));
-  if (serverKey() === k) catMemo.live = { key: k, ts: Date.now(), list: list4 };
-  putCats("live", k, list4);
+  const list5 = data.map((c) => ({ category_id: String(c.category_id || ""), category_name: String(c.category_name || "").trim() }));
+  if (serverKey() === k) catMemo.live = { key: k, ts: Date.now(), list: list5 };
+  putCats("live", k, list5);
 }
 async function liveServers() {
   const st = readSrvs();
@@ -5176,13 +5173,13 @@ var tgOf = (ctx) => {
   return t && typeof t === "object" && isTgUrl(t.url) && isHttps(t.img) ? t : null;
 };
 var LINK_TITLE = { es: "Vas a salir al grupo de Telegram oficial de Kino", en: "You will go to Kino's official Telegram group" };
-var goUrl = (url2, lang4) => ({ go: { url: { href: url2, title: lang4 === "en" ? LINK_TITLE.en : LINK_TITLE.es } } });
+var goUrl = (url2, lang5) => ({ go: { url: { href: url2, title: lang5 === "en" ? LINK_TITLE.en : LINK_TITLE.es } } });
 var JOIN = { event: "tgJoin", arg: "join" };
 var CLOSE2 = { event: "tgJoin", arg: "close" };
 function tgWelcomeView(ctx) {
   const tv = !!ctx && ctx.device === "tv";
   const t = tgOf(ctx);
-  const image2 = {
+  const image3 = {
     type: "Image",
     key: "tgWelcomeImage",
     url: t ? t.img : tv ? IMG_TV : IMG_PHONE,
@@ -5191,7 +5188,7 @@ function tgWelcomeView(ctx) {
     alt: "\xDAnete a Kino en Telegram",
     altEn: "Join Kino on Telegram"
   };
-  const picture = tv ? { ...image2, maxWidth: 560 } : { type: "Card", key: "tgWelcomeCard", flush: true, maxWidth: 400, onTap: JOIN, children: [image2] };
+  const picture = tv ? { ...image3, maxWidth: 560 } : { type: "Card", key: "tgWelcomeCard", flush: true, maxWidth: 400, onTap: JOIN, children: [image3] };
   const close = {
     type: tv ? "ElevatedButton" : "Button",
     ...tv ? {} : { variant: "secondary" },
@@ -5315,10 +5312,10 @@ function rowNode(key, heading2, items, focusOf, { size = "medium", more = null }
     ] }
   ] };
 }
-function tvBody({ data, recent = [], tail = [] }) {
+function tvBody({ data, tail = [] }) {
   const slides = data && data.slides || [];
   const rails = (data && data.rails || []).filter((r) => r && Array.isArray(r.items) && r.items.length);
-  const lead = slides[0] || recent[0] || rails[0] && rails[0].items[0] || null;
+  const lead = slides[0] || rails[0] && rails[0].items[0] || null;
   if (!lead) return null;
   const f = tvFocusData(lead.image ? slideItem(lead) : lead);
   const back = [
@@ -5335,7 +5332,6 @@ function tvBody({ data, recent = [], tail = [] }) {
   ] };
   const rows2 = [
     slides.length ? rowNode("tvRail-hero", twin("featured"), slides.map(slideItem), tvFocusData, { size: "large" }) : null,
-    recent.length ? rowNode("tvRail-recent", twin("recent"), recent, tvFocusData) : null,
     ...rails.map((r) => {
       const key = "tvRail-" + slug(r.id);
       return rowNode(key, { text: r.title, textEn: r.title }, r.items, tvFocusData, { more: r.ref ? moreCard(key, r) : null });
@@ -5488,16 +5484,16 @@ function slidesOf(rails) {
   for (const rail2 of rails) {
     for (const item of rail2.items) {
       if (out.length >= MAX_SLIDES) return out;
-      const image2 = item.backdrop && HTTPS2.test(item.backdrop) ? item.backdrop : null;
+      const image3 = item.backdrop && HTTPS2.test(item.backdrop) ? item.backdrop : null;
       const text3 = typeof item.overview === "string" ? item.overview.trim() : "";
-      if (item.adult === true || seen.has(item.id) || !image2 || !HTTPS2.test(image2) || text3 === "") continue;
+      if (item.adult === true || seen.has(item.id) || !image3 || !HTTPS2.test(image3) || text3 === "") continue;
       seen.add(item.id);
       out.push({
         id: item.id,
         ref: item.ref,
         kind: item.kind,
         title: item.title,
-        image: image2,
+        image: image3,
         text: text3.length <= MAX_SLIDE_TEXT ? text3 : `${text3.slice(0, MAX_SLIDE_TEXT - 1).trimEnd()}\u2026`
       });
     }
@@ -5572,10 +5568,10 @@ var tabBar = (active) => ({
   onChanged: "tab",
   tabs: TAB_IDS.map((id) => ({ value: id, ...twin(TAB_KEYS2[id], "label") }))
 });
-var langChips = (langs, lang4) => ({
+var langChips = (langs, lang5) => ({
   type: "Chips",
   key: "langChips",
-  value: lang4,
+  value: lang5,
   onChanged: "lang",
   options: langs.map((l) => ({ value: l, label: langLabel(l)[0], labelEn: langLabel(l)[1] }))
 });
@@ -5591,15 +5587,6 @@ var roundChannel = (c, n) => ({
     { type: "Text", text: c.title, textEn: c.title, style: "caption", maxLines: 1, textAlign: "center" }
   ]
 });
-var roundRail = (items, key, titleProps) => ({
-  type: "Column",
-  key,
-  gap: 8,
-  children: [
-    { type: "Text", ...titleProps, style: "h4" },
-    { type: "SingleChildScrollView", key: key + "Scroll", direction: "horizontal", children: [{ type: "Row", gap: 24, children: items.slice(0, 20).map(roundChannel) }] }
-  ]
-});
 var rail = (r, key, titleProps) => ({
   type: "titleRail",
   key,
@@ -5609,39 +5596,16 @@ var rail = (r, key, titleProps) => ({
   size: "medium"
 });
 var barButton = (key, icon, labelKey, onPressed) => ({ type: "IconButton", key, icon, ...twin(labelKey, "labelText"), ...twin(labelKey, "tooltip"), onPressed });
-function sportsSection(items) {
-  return {
-    type: "Column",
-    key: "sports",
-    crossAxisAlignment: "stretch",
-    gap: 4,
-    children: [
-      { type: "Text", key: "sportsTitle", ...twin("sports", "text"), style: "h4" },
-      ...items.map((m) => ({
-        type: "ListTile",
-        key: "match-" + m.id,
-        dense: true,
-        ...m.logo && HTTPS2.test(m.logo) ? { leading: { type: "Image", url: m.logo, w: 32, h: 32 } } : {},
-        title: m.title,
-        titleEn: m.title,
-        subtitle: m.subtitle,
-        subtitleEn: m.subtitle,
-        onTap: { event: "go", arg: "match:" + m.query }
-      }))
-    ]
-  };
-}
-var active_ = (tab) => TAB_IDS.includes(tab) ? tab : TAB_IDS[0];
 var REFRESH_MS = 30 * 60 * 1e3;
-function browseView({ tab, data, recent, country, sports = [], loading, failed, refresh = false, device = "phone", caps = [], insets }) {
+function browseView({ tab, data, loading, failed, refresh = false, device = "phone", caps = [], insets }) {
   const tv = device === "tv";
   const pc = phoneCaps(caps, insets);
   const fullPhone = !tv && pc.immersive;
-  const focusTv = tv && Array.isArray(caps) && caps.includes("focusDetails") && active_(tab) !== "live";
+  const focusTv = tv && Array.isArray(caps) && caps.includes("focusDetails") && tab !== "live";
   const active = TAB_IDS.includes(tab) ? tab : TAB_IDS[0];
   const body = [];
-  const chips = data && data.langs && data.langs.length > 1 && active !== "live" ? langChips(data.langs, data.lang) : null;
-  const hasCats = !!(data && data.cats && data.cats.length > 1 && active !== "live" && active !== "home");
+  const chips2 = data && data.langs && data.langs.length > 1 && active !== "live" ? langChips(data.langs, data.lang) : null;
+  const hasCats = !!(data && data.cats && data.cats.length > 1 && active !== "live");
   const catSheet = hasCats ? {
     type: "BottomSheet",
     key: "catSheet",
@@ -5676,22 +5640,17 @@ function browseView({ tab, data, recent, country, sports = [], loading, failed, 
       gap: 16,
       crossAxisAlignment: "center",
       stackOnNarrow: true,
-      ...chips ? {} : { mainAxisAlignment: "end" },
-      children: [chips ? { ...chips, flex: 1 } : { type: "Spacer" }, catBtn]
+      ...chips2 ? {} : { mainAxisAlignment: "end" },
+      children: [chips2 ? { ...chips2, flex: 1 } : { type: "Spacer" }, catBtn]
     });
-  } else if (chips) body.push(chips);
+  } else if (chips2) body.push(chips2);
   if (catSheet) body.push(catSheet);
   if (data) {
     if (data.slides.length > 0 && !fullPhone) body.push(hero(data.slides));
-    if (active === "home" && sports.length > 0) body.push(sportsSection(sports));
-    if (active === "home" && recent.length > 0) body.push(rail({ items: recent }, "recent", twin("recent", "title")));
     for (const r of data.rails) body.push(rail(r, "rail-" + r.id));
-    if (active === "home" && country.length > 0) {
-      body.push(tv ? roundRail(country, "country", twin("liveCountry", "text")) : rail({ items: country }, "country", twin("liveCountry", "title")));
-    }
-    if (data.hasMore && active !== "home" && active !== "live") body.push({ type: "ElevatedButton", key: "moreCats", ...twin("more", "labelText"), icon: "expand_more", onPressed: "more" });
+    if (data.hasMore && active !== "live") body.push({ type: "ElevatedButton", key: "moreCats", ...twin("more", "labelText"), icon: "expand_more", onPressed: "more" });
     if (active === "live") body.push({ type: "ElevatedButton", key: "seeLive", ...twin("seeLive", "labelText"), icon: "tv", onPressed: { event: "go", arg: "live" } });
-    if (data.rails.length === 0 && country.length === 0) body.push({ type: "Text", ...twin("empty", "text"), color: "muted" });
+    if (data.rails.length === 0) body.push({ type: "Text", ...twin("empty", "text"), color: "muted" });
     if (data.partial) body.push({ type: "MaterialBanner", key: "partialRows", role: "warning", ...twin("partial"), action: { ...twin("retry", "label"), onTap: "retry" } });
   } else if (failed) {
     body.push({ type: "MaterialBanner", key: "loadFailed", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "retry" } });
@@ -5701,11 +5660,9 @@ function browseView({ tab, data, recent, country, sports = [], loading, failed, 
   let stack = null, top = [];
   if (focusTv && data) {
     const tail = [];
-    if (active === "home" && sports.length > 0) tail.push(sportsSection(sports));
-    if (active === "home" && country.length > 0) tail.push(roundRail(country, "country", twin("liveCountry", "text")));
-    if (data.hasMore && active !== "home") tail.push({ type: "ElevatedButton", key: "moreCats", ...twin("more", "labelText"), icon: "expand_more", onPressed: "more" });
+    if (data.hasMore) tail.push({ type: "ElevatedButton", key: "moreCats", ...twin("more", "labelText"), icon: "expand_more", onPressed: "more" });
     if (data.partial) tail.push({ type: "MaterialBanner", key: "partialRows", role: "warning", ...twin("partial"), action: { ...twin("retry", "label"), onTap: "retry" } });
-    stack = tvBody({ data, recent: active === "home" ? recent : [], tail });
+    stack = tvBody({ data, tail });
     if (stack) top = body.filter((n) => n.key === "chipsCat" || n.key === "langChips" || n.key === "catSheet").map((n) => n.key === "catSheet" ? n : { ...n, padding: { x: 48, y: 4 } });
   }
   const timer = loading ? { every: { ms: POLL_MS, event: "tick" } } : refresh ? { every: { ms: REFRESH_MS, event: "hrefresh" } } : {};
@@ -5890,7 +5847,7 @@ function verifyingView({ device } = {}) {
     every: { ms: POLL_MS, event: "tick" }
   };
 }
-function firstPickView({ servers, failed = false, device } = {}) {
+function firstPickView({ servers }) {
   const appBar = {
     type: "AppBar",
     divider: false,
@@ -5899,14 +5856,6 @@ function firstPickView({ servers, failed = false, device } = {}) {
     leading: barButton("close", "close", "close", { go: { close: true } }),
     title: title()
   };
-  if (!servers) {
-    return {
-      type: "Scaffold",
-      appBar,
-      body: { type: "Column", key: "fpLoad", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: failed ? [{ type: "MaterialBanner", key: "fpFail", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "retry" } }] : [{ type: "CircularProgressIndicator", key: "fpSpin" }, { type: "Text", ...twin("verifying", "text"), textAlign: "center", color: "muted" }] },
-      ...failed ? {} : { every: { ms: POLL_MS, event: "tick" } }
-    };
-  }
   const items = (servers.items || []).slice(0, 60);
   const rows2 = items.map((s, idx) => {
     const hasCountry = s.label !== s.host;
@@ -5925,7 +5874,7 @@ function firstPickView({ servers, failed = false, device } = {}) {
       onTap: { event: "srv.first", arg: String(s.i) }
     };
   });
-  const list4 = items.length ? rows2 : [{ type: "Text", key: "fpEmpty", ...twin("setServerNone", "text"), color: "muted" }];
+  const list5 = items.length ? rows2 : [{ type: "Text", key: "fpEmpty", ...twin("setServerNone", "text"), color: "muted" }];
   return {
     type: "Scaffold",
     appBar,
@@ -5933,7 +5882,7 @@ function firstPickView({ servers, failed = false, device } = {}) {
       { type: "SingleChildScrollView", key: "fpScroll", flex: 1, children: [{ type: "Column", padding: { compact: 16, expanded: 24 }, gap: 12, children: [
         { type: "Text", ...twin("firstPickTitle", "text"), style: "h4" },
         { type: "Text", ...twin("firstPickHint", "text"), color: "muted" },
-        ...list4
+        ...list5
       ] }] }
     ] }
   };
@@ -6013,9 +5962,9 @@ var matchQuery = (m) => String(m.league || m.home.name).trim().slice(0, 60).trim
 // src/torneo.js
 var RAW = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-vegetatv/torneo/";
 var KEY4 = "torneo:v1";
+var keep = (key) => "torneo:v2:" + key;
 var HOUR = 36e5;
 var STALE_MS = 6 * HOUR;
-var MAX_AGE_MS2 = 72 * HOUR;
 var url = (path) => `${RAW}${path}?v=${Math.floor(Date.now() / HOUR)}`;
 function imgUrl(name) {
   const s = String(name);
@@ -6031,8 +5980,7 @@ var cards = (a) => list(a, isCard);
 var idsOf = (a) => Array.isArray(a) ? a.filter((n) => Number.isInteger(n) && n > 0) : [];
 var groups = (a, name) => list(a, (g) => (str2(g.id) || Number.isFinite(g.id)) && str2(g[name])).map((g) => ({ ...g, ids: idsOf(g.ids) })).filter((g) => g.ids.length);
 var titled = (a) => groups(a, "title").map((g) => ({ ...g, titleEn: str2(g.titleEn) ? g.titleEn : g.title }));
-var atMs = (t) => typeof t.at === "number" ? t.at : Date.parse(t.at);
-var alive = (t) => Date.now() - atMs(t) < MAX_AGE_MS2;
+var atMs = (t) => (typeof t.at === "number" ? t.at : Date.parse(t.at)) || 0;
 function parseAnime(a) {
   if (!obj(a) || !obj(a.page) || !str2(a.page.es) || !str2(a.page.en)) return null;
   const items = cards(a.items);
@@ -6041,7 +5989,7 @@ function parseAnime(a) {
   return { page: a.page, items, nuevos: cards(a.nuevos), tipos };
 }
 function parse(d, key) {
-  if (!obj(d) || d.v !== 1 || d.serverKey !== key || !alive(d)) return null;
+  if (!obj(d) || d.v !== 1 || d.serverKey !== key) return null;
   const p = d.ponte;
   const top10 = cards(d.top10);
   const t = {
@@ -6068,21 +6016,22 @@ var routes = /* @__PURE__ */ new Map();
 function current() {
   const key = serverKey();
   if (mem2 && mem2.t.serverKey === key) return mem2;
-  try {
-    const s = JSON.parse(get(KEY4) || "null");
-    const t = parse(s && s.t, key);
-    if (t) return mem2 = { got: s.got, t };
-  } catch (_) {
+  for (const stored of [keep(key), KEY4]) {
+    try {
+      const s = JSON.parse(get(stored) || "null");
+      const t = s && parse(s.box ? openBox(s.box) : s.t, key);
+      if (t) return mem2 = { got: s.got, t };
+    } catch (_) {
+    }
   }
   return null;
 }
 function readTorneo() {
-  const c = current();
-  return c && alive(c.t) ? c.t : null;
+  return current()?.t || null;
 }
 function torneoStale(now = Date.now()) {
   const c = current();
-  return !c || !alive(c.t) || !(now - c.got < STALE_MS);
+  return !c || !(now - c.got < STALE_MS);
 }
 function resetTorneo() {
   mem2 = null;
@@ -6102,10 +6051,15 @@ async function refreshHome({ force, timeoutMs }) {
   const key = serverKey();
   if (!key) return false;
   const before = current();
-  const t = parse(openBox(await fetchText(`torneo/${encodeURIComponent(key)}.v2.enc.json`, timeoutMs)), key);
+  const box2 = await fetchText(`torneo/${encodeURIComponent(key)}.v2.enc.json`, timeoutMs);
+  const t = parse(openBox(box2), key);
   if (!t || serverKey() !== key) return false;
+  if (before && atMs(t) < atMs(before.t)) {
+    before.got = Date.now();
+    return false;
+  }
   mem2 = { got: Date.now(), t };
-  put(KEY4, JSON.stringify(mem2));
+  put(keep(key), JSON.stringify({ got: mem2.got, box: box2 }));
   return !before || JSON.stringify(before.t) !== JSON.stringify(t);
 }
 async function refreshCounts({ timeoutMs }) {
@@ -6517,10 +6471,10 @@ var ART2 = {
   MATCH: { "es": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAvgAAAEIBAMAAADYdp1UAAAAD1BMVEVfAM9fANAHYecHYucHYuhJW6YUAAAABXRSTlP//////9a04d4AAAL/SURBVHja7dvRicRADMDQPUgDCy5hSkgJ7r+m62H/Er2kA2GEGOzP9z3fPu37vIf9PA/+3/ct/3Wfh/0mn3bAB5/zf/3PPu3/KE3aAR98zv/V+Tpf7BS1Az74TeePzjf5Se0s+OAnnX/rfJNPO+CLnYrzr9X5Jp92wAe/4vyj85VmUjvggx91vs43+UXtDPjgJ50/Ot/k0w74Yifj/NX5Jp92wAe/4vzr1vlKs6gd8MGPOl/ni52kdsAHv+n8o/NNflE7Az74SefP0fkmn3bAFzsV59863+TTDvjgZ5y/Ol9pFrUDPvhN51863+QntbPgg590/tH5Jp92wBc7FefP0fkmn3bAB7/i/NX5SjOpHfDBbzr/1vlip6gd8MFvOv/S+SY/qZ0FH/yk84/ON/m0A77YqTh/js43+bQDPvgd5+t8pVnUDvjgN52/Ot/kF7Uz4IOfdP5163yTTzvgi52K84/ON/m0Az74Fec/+DX/+Z0/tAM++JxvayfT+Us74IPP+W5wM51PO0oTfM53g5vpfNoBvwl/Od8NbrLzl3bAB5/zbe1UOn9oB3zwOd/WTqbzaUdpgs/5bnA7nU874CfhD+e7wU12/tAO+OBzvtf8TOcv7YAPPufb2ql0/tAO+OBzvhvcTOfTjtIEn/Pd4HY6n3bAT8IfzneDm+z8oR3wwed8WzuZzl/aAR98zre1k+l82lGa4HO+G9xM59MO+E34y/lucJOdv7QDPvic7zW/0vlDO+CDz/m2djKdv7QDPvic7wY30/m0ozTB53w3uJnOpx3wm/CX893gJjt/aQd88Dnf1k6l84d2wAef823tZDqfdpQm+JzvBrfT+bQDfhL+cL4b3GTnD+2ADz7ne83PdP7SDvjgc76tnUrnD+2ADz7nu8HNdD7tKE3wOd8NbqfzaQf8JPzhfDe4yc4f2gEffM63tZPp/KUd8MHnfFs7mc6nHaUJPue7wc10Pu2A34S/nO8GN9n5Szvgg8/5XvMrnT+0Az74nG9rJ9P57xn8/QdIhaxf9mbH4wAAAABJRU5ErkJggg==", "w": 380, "h": 132 },
   MATCH_TIME: { "es": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASgAAACQBAMAAABJx+uGAAAAD1BMVEUAAAAAAAAAAAAAAAAAAABPDueNAAAABXRSTlMAQIC///YVGPYAAADbSURBVHja7dq7DYQwFARADiiAgAIIKOACCjg+/ddE7IzAJ63RuIKN5mlX7rriXRGvzPSJyHSWofqIUEcDocaIUL8GQs0Rob5lqDUi1NJAqC0i1AR0oP811BARagc60IEOdKADHehAB3o90CNDAR3odiBXJj0U0NUGV8aVAbraYAcCOtCBDnSgAx3oQLcDPQ4FdKDbgVwZHzxfArra4MqoDUBXG+xAQAc60IEOdKADHeh2IKAD3Q7kyvjg+RbQ1QZXRm0AutpgBwI60IEOdKADHehAtwMBHejVQb8BkS0GrW9LWLUAAAAASUVORK5CYII=", "w": 148, "h": 72 }
 };
-var art = (name, lang4, extra) => {
+var art = (name, lang5, extra) => {
   const { es, en, w, h } = ART2[name];
   const wide2 = w / h > 5;
-  return pic(lang4 === "en" && en || es, wide2 ? void 0 : `${w}:${h}`, { ...wide2 ? { h: 16 } : {}, ...extra });
+  return pic(lang5 === "en" && en || es, wide2 ? void 0 : `${w}:${h}`, { ...wide2 ? { h: 16 } : {}, ...extra });
 };
 
 // src/ui/camino.js
@@ -6546,7 +6500,7 @@ var box = (url2, x, y, w, h, W3, H3, extra) => pic(
   w / h > 5 || w / h < 0.2 ? void 0 : `${w}:${h}`,
   { ...w / h > 5 ? { h: 16 } : w / h < 0.2 ? { w: 16 } : {}, positioned: place(x, y, w, h, W3, H3), ...extra }
 );
-var piece = (name, lang4, x, y, w, h, W3, H3, extra) => art(name, lang4, { positioned: place(x, y, w, h, W3, H3), ...extra });
+var piece = (name, lang5, x, y, w, h, W3, H3, extra) => art(name, lang5, { positioned: place(x, y, w, h, W3, H3), ...extra });
 var column = (positioned, children, extra) => ({ type: "Column", positioned, children, ...extra });
 var middle = (positioned, node, extra) => column(positioned, [{ fill: true, textAlign: "center", ...node }], { justify: "center", ...extra });
 var backButton = (ctx, y, W3, H3, x = 0) => press2(
@@ -6556,12 +6510,12 @@ var backButton = (ctx, y, W3, H3, x = 0) => press2(
   [art("BACK", ctx.en ? "en" : "es", { positioned: ALL, alt: "Volver", altEn: "Back" })]
 );
 var framed = (node) => ({ type: "Column", key: node.key + "-frame", fill: true, children: [node] });
-var playMark = (lang4, key) => ({
+var playMark = (lang5, key) => ({
   type: "Stack",
   key: key + "-play",
   w: 16,
   h: 24,
-  children: [art("PLAY", lang4, { positioned: place(0, 3.5, 15, 17, 16, 24) })]
+  children: [art("PLAY", lang5, { positioned: place(0, 3.5, 15, 17, 16, 24) })]
 });
 var tap = (ctx, key, event3, arg) => ({ ...ctx.tv ? { ui: [{ focus: key }] } : {}, event: event3, ...arg === void 0 ? {} : { arg: String(arg) } });
 var screen = (body, extra) => ({ type: "Scaffold", immersive: true, onBack: "back", ...extra, body });
@@ -6603,21 +6557,21 @@ function windows(plan, anchor) {
   cuts.push(plan.height);
   return cuts.slice(1).map((y1, k) => ({ y0: cuts[k], y1 }));
 }
-function roadBox(p, lang4, win) {
+function roadBox(p, lang5, win) {
   const a = Math.max(p.y0, win.y0), b = Math.min(p.y1, win.y1);
   const full = ART2[p.name].w;
   const x = full >= 412 ? 0 : Math.min(p.x0, p.x1) - (full - Math.abs(p.x1 - p.x0)) / 2;
   const focus = a > p.y0 ? { focus: "bottom" } : b < p.y1 ? { focus: "top" } : {};
-  return piece(p.name, lang4, x, a - win.y0, Math.min(full, 412), b - a + 1, 412, win.y1 - win.y0, focus);
+  return piece(p.name, lang5, x, a - win.y0, Math.min(full, 412), b - a + 1, 412, win.y1 - win.y0, focus);
 }
-function medal(s, m, ox, oy, W3, H3, lang4, numberStyle = "h4") {
+function medal(s, m, ox, oy, W3, H3, lang5, numberStyle = "h4") {
   const { d, ring, current: current2, done, badge } = m;
   const at3 = (x2, y2, w, h) => place(x2, y2, w, h, W3, H3);
   const out = [
-    art(current2 ? "RING_NOW" : done ? "RING_DONE" : "RING_NEXT", lang4, { positioned: at3(ox, oy, d + 2 * ring, d + 2 * ring) }),
+    art(current2 ? "RING_NOW" : done ? "RING_DONE" : "RING_NEXT", lang5, { positioned: at3(ox, oy, d + 2 * ring, d + 2 * ring) }),
     pic(s.poster, "1:1", { focus: "top", radius: "full", alt: s.title, altEn: s.title, positioned: at3(ox + ring, oy + ring, d, d) })
   ];
-  if (done) out.push(art("VEIL_DONE", lang4, { positioned: at3(ox + ring, oy + ring, d, d) }));
+  if (done) out.push(art("VEIL_DONE", lang5, { positioned: at3(ox + ring, oy + ring, d, d) }));
   if (!badge) return out;
   const size = badge + 8, x = ox + ring + d - badge + (badge > 30 ? 5 : 4), y = oy + ring + d - badge + (badge > 30 ? 0 : -1);
   if (done) out.push(box(BADGE.ok, x, y, size, size, W3, H3));
@@ -6657,16 +6611,16 @@ function button(ctx, key, place_, name, action3, label2, extra, play2) {
     ], { justify: "center", ...name.startsWith("BTN_GOLD") ? ON_GOLD : {} })
   ], extra);
 }
-function header(ctx, camino, f, lang4) {
+function header(ctx, camino, f, lang5) {
   const top = ctx.insets?.top || 0, W3 = 412, H3 = 312, url2 = headOf(camino, f);
   const n = f.stops.length;
   const ticks = ART2[`TICK_ON_${n}`] ? f.stops.map((s, i) => {
     const w = (372 - 4 * (n - 1)) / n, name = `TICK_${i < f.p.seen ? "ON" : "OFF"}_${n}`;
-    return piece(name, lang4, 20 + i * (w + 4) - (ART2[name].w - w) / 2, 266, ART2[name].w, 10, W3, H3);
+    return piece(name, lang5, 20 + i * (w + 4) - (ART2[name].w - w) / 2, 266, ART2[name].w, 10, W3, H3);
   }) : [];
   return scene("camino-head", W3, H3, [
     ...url2 ? [box(url2, 0, 0, W3, 290, W3, H3, camino?.head ? {} : { focus: "top" })] : [],
-    piece("SHADE_PATH", lang4, 0, 0, W3, H3, W3, H3),
+    piece("SHADE_PATH", lang5, 0, 0, W3, H3, W3, H3),
     backButton(ctx, 14 + top, W3, H3),
     column(place(16, 120, 380, 133, W3, H3), [
       ...camino?.title ? [txt(camino.title, camino.titleEn || camino.title, { style: "h1", bold: true, maxLines: 2 })] : [],
@@ -6691,12 +6645,12 @@ function panel(ctx, camino, f, at3, H3) {
     button(ctx, "no", place(212, at3 + 62, 176, 44, W3, H3), "BTN_DARK_176", tap(ctx, "no", "cNo"), ["Todav\xEDa no", "Not yet"])
   ];
 }
-function road(ctx, camino, f, lang4) {
+function road(ctx, camino, f, lang5) {
   const plan = roadPlan(f.stops.length, f.anchor, f.done);
   return windows(plan, f.anchor).map((win) => {
     const W3 = 412, H3 = win.y1 - win.y0;
     const here = plan.stops.map((c, i) => ({ ...c, i })).filter((c) => c.y >= win.y0 && c.y < win.y1);
-    const nodes = plan.pieces.filter((p) => p.y0 < win.y1 && p.y1 > win.y0).map((p) => roadBox(p, lang4, win));
+    const nodes = plan.pieces.filter((p) => p.y0 < win.y1 && p.y1 > win.y0).map((p) => roadBox(p, lang5, win));
     for (const { x, y, i } of here) {
       const s = f.stops[i], current2 = !f.done && i === f.anchor, done = f.seen[i];
       const d = current2 ? 136 : 82, ring = current2 ? 13 : 5, size = d + 2 * ring, cy = y - win.y0;
@@ -6704,7 +6658,7 @@ function road(ctx, camino, f, lang4) {
         `s-${s.tmdb}`,
         place(x - size / 2, cy - size / 2, size + 8, size + 8, W3, H3),
         tap(ctx, `s-${s.tmdb}`, "cJump", s.tmdb),
-        medal(s, { d, ring, current: current2, done, badge: current2 ? 0 : 34, n: i + 1 }, 0, 0, size + 8, size + 8, lang4)
+        medal(s, { d, ring, current: current2, done, badge: current2 ? 0 : 34, n: i + 1 }, 0, 0, size + 8, size + 8, lang5)
       ));
       if (current2) continue;
       const right = x < 206;
@@ -6731,7 +6685,7 @@ function goldCard(ctx, camino) {
     )], { justify: "center" })
   ]);
 }
-function others(camino, otros, lang4) {
+function others(camino, otros, lang5) {
   if (!otros?.length) return [];
   const cards2 = otros.slice(0, 6).map((o) => {
     const mine = String(o.id) === String(camino?.id), url2 = o.img || o.faceV, title2 = o.title || o.name;
@@ -6754,7 +6708,7 @@ function others(camino, otros, lang4) {
         key: "otros-title",
         w: 200,
         h: 32,
-        children: [art("L_PATHS", lang4, { positioned: place(0, 1, ART2.L_PATHS.w, ART2.L_PATHS.h, 200, 32) })]
+        children: [art("L_PATHS", lang5, { positioned: place(0, 1, ART2.L_PATHS.w, ART2.L_PATHS.h, 200, 32) })]
       }]
     },
     { type: "SingleChildScrollView", key: "otros", direction: "horizontal", children: [
@@ -6762,10 +6716,10 @@ function others(camino, otros, lang4) {
     ] }
   ];
 }
-function skeleton(lang4) {
+function skeleton(lang5) {
   const W3 = 412, H3 = 400;
   return scene("camino-load", W3, H3, [
-    ...[[112, 62], [288, 184], [316, 306]].map(([x, y]) => piece("RING_NEXT", lang4, x - 46, y - 46, 92, 92, W3, H3)),
+    ...[[112, 62], [288, 184], [316, 306]].map(([x, y]) => piece("RING_NEXT", lang5, x - 46, y - 46, 92, 92, W3, H3)),
     column(place(16, 370, 380, 24, W3, H3), [txt("Cargando el camino\u2026", "Loading the path\u2026", { style: "p", color: "muted", textAlign: "center", fill: true, maxLines: 1 })])
   ]);
 }
@@ -6785,7 +6739,7 @@ function tvRoad(j, f, x, w, total) {
   const h = meta_?.h ?? Math.abs(to - from) + 36, y0 = meta_?.y0 ?? from - Math.min(from, to) + 18;
   return pic(meta_?.es || CLEAR, void 0, { h: 64, positioned: place(x, from - ROW_Y - y0, w, h, total, ROW_H) });
 }
-function tvStops(ctx, f, lang4) {
+function tvStops(ctx, f, lang5) {
   const widths = f.stops.map((_, i) => i === f.anchor && !f.done ? CELL_NOW : CELL);
   const cells = f.stops.map((s, i) => {
     const current2 = !f.done && i === f.anchor, done = f.seen[i], W3 = widths[i];
@@ -6799,7 +6753,7 @@ function tvStops(ctx, f, lang4) {
       focusData: { backdrop: s.poster.replace("/w342/", "/w780/"), title: s.title, titleEn: s.title, subtitle: sub, subtitleEn: sub },
       children: [
         pic(CLEAR, `${W3}:${ROW_H}`, { h: ROW_H }),
-        ...medal(s, { d, ring, current: current2, done, badge: 30, n: i + 1 }, W3 / 2 - d / 2 - ring, cy - d / 2 - ring, W3, ROW_H, lang4, "caption"),
+        ...medal(s, { d, ring, current: current2, done, badge: 30, n: i + 1 }, W3 / 2 - d / 2 - ring, cy - d / 2 - ring, W3, ROW_H, lang5, "caption"),
         // 56 de alto: dos líneas de la letra agrandada
         column(
           place(0, cy + (current2 ? 84 : 50), W3, 56, W3, ROW_H),
@@ -6822,11 +6776,11 @@ function tvStops(ctx, f, lang4) {
     ] }
   ] };
 }
-function tvView(ctx, camino, f, lang4) {
+function tvView(ctx, camino, f, lang5) {
   const W3 = 960, H3 = 540, url2 = headOf(camino, f), n = f.stops.length, s = f.p?.now;
   const ticks = n && ART2[`TICK_ON_${n}`] ? f.stops.map((_, i) => {
     const w = (332 - 5 * (n - 1)) / n, extra = ART2[`TICK_ON_${n}`].w - (372 - 4 * (n - 1)) / n;
-    return piece(`TICK_${i < f.p.seen ? "ON" : "OFF"}_${n}`, lang4, 52 + i * (w + 5) - extra / 2, 140, w + extra, 10, W3, H3);
+    return piece(`TICK_${i < f.p.seen ? "ON" : "OFF"}_${n}`, lang5, 52 + i * (w + 5) - extra / 2, 140, w + extra, 10, W3, H3);
   }) : [];
   const focusData2 = url2 && camino.title ? { focusData: { backdrop: url2, title: camino.title, titleEn: camino.titleEn || camino.title } } : {};
   let buttons = [];
@@ -6850,26 +6804,57 @@ function tvView(ctx, camino, f, lang4) {
   return { type: "Stack", key: "camino-tv", children: [
     pic(CLEAR, "16:9"),
     ...url2 ? [box(url2, 330, 0, 630, 354, W3, H3, { focusSlot: "backdrop" })] : [],
-    piece("SHADE_PATH_TV", lang4, 0, 0, W3, 356, W3, H3),
+    piece("SHADE_PATH_TV", lang5, 0, 0, W3, 356, W3, H3),
     column(place(48, 20, 440, 101, W3, H3), [
       ...camino?.title ? [txt(camino.title, camino.titleEn || camino.title, { style: "h1", bold: true, maxLines: 1 })] : [],
       ...f.line ? [txt(f.line[0], f.line[1], { style: "label", maxLines: 1 })] : [txt("Cargando el camino\u2026", "Loading the path\u2026", { style: "label", color: "muted", maxLines: 1 })]
     ], { justify: "end", gap: 8 }),
     ...ticks,
     ...buttons,
-    ...n ? [tvStops(ctx, f, lang4)] : []
+    ...n ? [tvStops(ctx, f, lang5)] : []
   ] };
 }
 function caminoView(ctx, camino, state, otros) {
-  const lang4 = ctx.en ? "en" : "es";
+  const lang5 = ctx.en ? "en" : "es";
   const f = info(camino);
-  if (ctx.tv) return screen(tvView(ctx, camino, f, lang4));
+  if (ctx.tv) return screen(tvView(ctx, camino, f, lang5));
   return screen({ type: "ListView", key: `camino-${ctx.visit || 0}`, items: [
-    framed(header(ctx, camino, f, lang4)),
-    ...f.stops.length ? [...road(ctx, camino, f, lang4).map(framed), framed(goldCard(ctx, camino)), ...others(camino, otros, lang4)] : [framed(skeleton(lang4))],
+    framed(header(ctx, camino, f, lang5)),
+    ...f.stops.length ? [...road(ctx, camino, f, lang5).map(framed), framed(goldCard(ctx, camino)), ...others(camino, otros, lang5)] : [framed(skeleton(lang5))],
     space("camino-end", (ctx.insets?.bottom || 0) + 32)
   ] }, PLACES);
 }
+
+// src/ui/torneoFilas.js
+var slim3 = ({ overview, ...rest }) => rest;
+var chips = (data) => data.langs.length > 1 ? [langChips(data.langs, data.lang)] : [];
+var margin = { padding: { x: 12, y: 8 } };
+var filasPhone = (data) => [...chips(data).map((c) => ({ ...c, ...margin })), ...data.filas.map((f) => ({
+  type: "titleRail",
+  ...margin,
+  key: f.id,
+  title: f.title,
+  titleEn: f.titleEn,
+  ...f.ref ? { ref: f.ref } : {},
+  size: "medium",
+  items: f.items.map((c) => slim3(cardOf(c)))
+}))];
+var masPartidos = (matches) => (matches || []).slice(3, 6).map((m) => ({
+  type: "ListTile",
+  key: "match-more-" + m.id,
+  dense: true,
+  title: `${m.home.name} vs ${m.away.name}`,
+  titleEn: `${m.home.name} vs ${m.away.name}`,
+  subtitle: m.league,
+  subtitleEn: m.league,
+  onTap: { event: "go", arg: "match:" + matchQuery(m) }
+}));
+var filasTv = (data, per = Infinity) => [...chips(data).map((c) => ({ ...c, padding: { x: 48 } })), ...data.filas.map((f) => {
+  const key = "tvRail-" + f.id.replace(/[^A-Za-z0-9_-]/g, "-");
+  return rowNode(key, { text: f.title, textEn: f.titleEn, padding: { start: 48 } }, (f.ref ? f.items.slice(0, per) : f.items).map(cardOf), tvFocusData, { more: f.ref ? moreCard(key, f) : null });
+}).filter(Boolean)];
+var abre = (c) => c.ref ? { go: { browse: { ref: c.ref, title: c.title, titleEn: c.titleEn || c.title } } } : { event: "tPath", arg: String(c.id) };
+var verCategoria = (extra) => txt("Ver la categor\xEDa", "See the category", extra);
 
 // src/ui/torneo.js
 var BLACK = "onPrimary";
@@ -7012,7 +6997,7 @@ function deckCard(ctx, c, i, slot, total, next, prev) {
   const [tx, ty, tw, th] = front ? [102, 406, 220, long2 ? 92 : 66] : [slot === "left" ? 4 : 338, 393, slot === "left" ? 76 : 72, 82];
   const gap = 3, tick = (208 - gap * (ids.length - 1)) / ids.length;
   const solid = (key, url2, box2, extra) => pic(url2, "1:1", { key, positioned: box2, ...extra });
-  return press2("card-" + c.id, place(x, y, w, h, 412, 650), front ? event("tPath", c.id) : event("tCard", i), [
+  return press2("card-" + c.id, place(x, y, w, h, 412, 650), front ? abre(c) : event("tCard", i), [
     solid(`card-${c.id}-edge`, SOLID.black, FILL3),
     front ? solid(`card-${c.id}-fill`, SOLID.gold, rel(...fill2)) : art("WHITE", lang(ctx), { key: `card-${c.id}-fill`, positioned: rel(...fill2) }),
     ...c.img ? [pic(imgUrl(c.img), "220:250", { key: `card-${c.id}-photo`, focus: "top", positioned: rel(...photo) })] : [],
@@ -7022,11 +7007,11 @@ function deckCard(ctx, c, i, slot, total, next, prev) {
       gap: 4,
       mainAxisAlignment: "center",
       positioned: FILL3,
-      children: [title2, ...front ? [txt(
+      children: [title2, ...!front ? [] : [c.ref ? verCategoria({ style: "label", maxLines: 1 }) : txt(
         seen ? `Llevas ${seen} de ${ids.length}` : `${ids.length} pel\xEDculas`,
         seen ? `You've seen ${seen} of ${ids.length}` : `${ids.length} movies`,
         { style: "label", maxLines: 1 }
-      )] : []]
+      )]]
     }], front ? null : `${tw}:${th}`),
     ...front ? ids.map((n, k) => solid(
       `card-${c.id}-tick-${n}`,
@@ -7047,8 +7032,7 @@ function colsSection(ctx, data, state = {}) {
     art("BAND_COLS", lang(ctx), { positioned: FILL3 }),
     letter(ctx, "L_COLS", 16, 46, 52, 412, H3),
     txt(
-      "Abre una carta y sigue su camino de principio a fin.",
-      "Open a card and follow its path from start to finish.",
+      ...data.filas ? ["Abre una carta y mira toda su categor\xEDa.", "Open a card to see its whole category."] : ["Abre una carta y sigue su camino de principio a fin.", "Open a card and follow its path from start to finish."],
       { key: "cols-line", style: "p", maxLines: 1, positioned: flow(16, 102, 390, 412, H3) }
     ),
     ...deck,
@@ -7057,10 +7041,10 @@ function colsSection(ctx, data, state = {}) {
       "cols-open",
       "BTN_BLACK_246",
       p(16, 542, 246, 52),
-      event("tPath", cards2[k].id),
-      label("Abrir el camino", "Open the path", { color: "primary" })
+      abre(cards2[k]),
+      cards2[k].ref ? verCategoria({ style: "h4", bold: true, maxLines: 1, color: "primary" }) : label("Abrir el camino", "Open the path", { color: "primary" })
     ),
-    button2(
+    ...data.filas ? [] : [button2(
       ctx,
       "cols-all",
       "BTN_WHITE_124",
@@ -7068,7 +7052,7 @@ function colsSection(ctx, data, state = {}) {
       event("tAlbum"),
       label(`Ver las ${total}`, `See all ${total}`),
       { ink: "white" }
-    )
+    )]
   ])];
 }
 function keepSection(ctx) {
@@ -7457,7 +7441,7 @@ function animeParts(ctx, data, state, y0, H3) {
   const tipo = chosen(data, state);
   const news = newOf(data);
   const end = y0 + pageEnd(data, state), p = at2(412, H3);
-  const chips = [{ id: "", title: "Todo", titleEn: "All" }, ...list3(anime.tipos)].map((t) => {
+  const chips2 = [{ id: "", title: "Todo", titleEn: "All" }, ...list3(anime.tipos)].map((t) => {
     const on = t.id === (tipo ? tipo.id : "");
     return chip(ctx, "anime-tipo-" + (t.id || "todo"), [t.title, t.titleEn || t.title], on ? "BLACK" : "WHITE", event2("tAnime", t.id));
   });
@@ -7479,7 +7463,7 @@ function animeParts(ctx, data, state, y0, H3) {
     art("BAND_ANIME_TOP", "es", { positioned: p(0, y0, 412, 190) }),
     art("L_ANIME", lang2(ctx), { positioned: p(16, y0 + 34 - (ART2.L_ANIME.h - 70) / 2, ART2.L_ANIME.w, ART2.L_ANIME.h) }),
     // La caja sobra de alto: las fichas no se encogen con la pantalla.
-    scroll("anime-tipos", chips, {}, { positioned: p(0, y0 + 116, 412, 56) }),
+    scroll("anime-tipos", chips2, {}, { positioned: p(0, y0 + 116, 412, 56) }),
     ...page,
     art("EDGE_ANIME_END", "es", { positioned: p(0, H3 - 26, 412, 26) })
   ];
@@ -7599,7 +7583,7 @@ function epSection(ctx, data) {
 }
 function albumSection(ctx, data) {
   const cartas = list3(data?.cartas);
-  if (!cartas.length) return [];
+  if (!cartas.length || data.filas) return [];
   const H3 = 700, p = at2(412, H3), c = at2(120, 150);
   const nine = [...cartas.slice(7), ...cartas.slice(0, 7)].slice(0, 9);
   const total = cartas.length + list3(data.peleadores).length;
@@ -7647,7 +7631,7 @@ var W = 960;
 var H = 540;
 var SIDE = 48;
 var ROW_MAX = 12;
-var BUDGET = 590;
+var BUDGET = 589;
 var cut = (s) => s.length > 80 ? s.slice(0, 79) + "\u2026" : s;
 var press3 = (key, action3, focus = key) => ({ ui: [{ focus }], ...action3 });
 var titleGo2 = (c) => ({ go: { title: { ref: c.ref, kind: c.kind, id: c.id, title: c.title } } });
@@ -7729,12 +7713,12 @@ function inclined(key, y, h, Hbox, items) {
   })) };
   return [...pics, row3];
 }
-function hero2(ctx, list4, pick, animeKey, focusFirst) {
-  const c = list4[pick];
+function hero2(ctx, list5, pick, animeKey, focusFirst) {
+  const c = list5[pick];
   if (!c) return { type: "Stack", key: "tv-hero", fill: true, children: [pic(CLEAR, void 0, { h: 80 }), ...bar(ctx, 80, animeKey)] };
   const data = estrenoData(ctx, c);
   const [es, en] = data.logo ? [NONE, NONE] : lineOf2(c);
-  const ficha = list4.map((e) => fichaOf(ctx, e));
+  const ficha = list5.map((e) => fichaOf(ctx, e));
   const column2 = place(48, 0, 430, 0, W, H);
   return { type: "Stack", key: "tv-hero", fill: true, children: [
     pic(CLEAR, `${W}:${H}`),
@@ -7760,7 +7744,7 @@ function hero2(ctx, list4, pick, animeKey, focusFirst) {
       ] }
     ] },
     letter3("L_PICK", ctx, "tv-pick", 48, 366, 28, H),
-    ...inclined("tv-estrenos", 400, 118, H, list4.map((e, i) => ({
+    ...inclined("tv-estrenos", 400, 118, H, list5.map((e, i) => ({
       key: "tv-est-" + e.id,
       name: e.title,
       url: e.thumb ? imgUrl(e.thumb) : e.poster,
@@ -7773,7 +7757,7 @@ function hero2(ctx, list4, pick, animeKey, focusFirst) {
 function cartaNode(ctx, g, big2) {
   const key = "tv-carta-" + g.id;
   const { seen, total } = progressOf(g.ids.map((tmdb) => ({ tmdb })));
-  const count3 = seen ? [`Llevas ${seen} de ${total}`, `${seen} of ${total} watched`] : [`${total} pel\xEDculas`, `${total} movies`];
+  const count3 = g.ref ? ["Ver la categor\xEDa", "See the category"] : seen ? [`Llevas ${seen} de ${total}`, `${seen} of ${total} watched`] : [`${total} pel\xEDculas`, `${total} movies`];
   const [W_, base, gap, ph] = big2 ? [212, 240, 32, 172] : [156, 200, 16, 136];
   const H_ = base + gap;
   const at3 = (x, y, w, h) => place(x, y, w, h, W_, H_);
@@ -7784,7 +7768,7 @@ function cartaNode(ctx, g, big2) {
     key,
     radius: "small",
     background: "primary",
-    onTap: press3(key, { event: "tPath", arg: String(g.id) }),
+    onTap: press3(key, abre(g)),
     focusData: focusData(g.title, ...count3, g.head ? imgUrl(g.head) : void 0),
     children: [
       { type: "Column", key: key + "-s", children: [pic(CLEAR, `${W_}:${base}`, { h: base }), { type: "Spacer", key: key + "-s2", h: gap }] },
@@ -7810,10 +7794,10 @@ function collections(ctx, data) {
   const band = cartas.length ? [
     art("BAND_COLS_TV", "es", { key: "tv-band", positioned: place(0, 0, W, 404, W, h) }),
     letter3("L_COLS", ctx, "tv-cols-l", 48, 23, 48, h),
-    text2("tv-cols-p", "Abre una carta y sigue su camino de principio a fin.", "Open a card and follow its path from start to finish.", place(360, 40, 560, 30, W, h), { style: "label" }),
+    text2("tv-cols-p", ...data.filas ? ["Abre una carta y mira toda su categor\xEDa.", "Open a card to see its whole category."] : ["Abre una carta y sigue su camino de principio a fin.", "Open a card and follow its path from start to finish."], place(360, 40, 560, 30, W, h), { style: "label" }),
     scrollRow("tv-cartas", 8, [
       ...cartas.map((g, i) => cartaNode(ctx, g, i === 0)),
-      {
+      ...data.filas ? [] : [{
         type: "Stack",
         key: "tv-album",
         radius: "small",
@@ -7826,7 +7810,7 @@ function collections(ctx, data) {
           art("L_ALBUM", lang3(ctx), { key: "tv-album-l", positioned: place(10, 84, 136, 136 * ART2.L_ALBUM.h / ART2.L_ALBUM.w, 156, 214) }),
           text2("tv-album-t", "Todas las cartas", "All the cards", { left: 0, right: 0, bottom: 24 }, { textAlign: "center" })
         ]
-      }
+      }]
     ], { positioned: place(0, 88, W, 272, W, h) })
   ] : [];
   const faces = fighters.length ? [
@@ -7873,7 +7857,7 @@ var row = (ctx, id, name, es, en, cells) => cells.length ? [{ type: "Column", ke
   heading(ctx, "tv-row-" + id + "-h", name, es, en),
   scrollRow("tv-row-" + id, 12, cells)
 ] }] : [];
-var uniq = (list4) => [...new Map(list4.map((c) => [c.id, c])).values()].slice(0, ROW_MAX);
+var uniq = (list5) => [...new Map(list5.map((c) => [c.id, c])).values()].slice(0, ROW_MAX);
 var enEp = (ep) => String(ep || "").replace(/^T(?=\d)/, "S");
 function seenCard(c) {
   const ep = c.ep ? [c.ep, c.epEn || enEp(c.ep)] : null;
@@ -7952,9 +7936,9 @@ function moreChip(ctx, [es, en = es], i) {
   ] };
 }
 function torneoTv(ctx, data, state = {}) {
-  const list4 = data.estrenos.slice(0, 10);
-  const pick = list4[state.tPick] ? state.tPick : 0;
-  const rowsOf = (data2) => {
+  const list5 = data.estrenos.slice(0, 10);
+  const pick = list5[state.tPick] ? state.tPick : 0;
+  const rowsOf = (data2, per) => {
     const anime = data2.anime ? uniq([...data2.anime.items, ...(data2.anime.tipos || []).flatMap((t) => t.items)]) : [];
     const animeCells = anime.map((c2) => poster2("tv-anime-" + c2.id, c2, c2.poster));
     const channels2 = data2.canales.slice(0, 8).map(channelCard);
@@ -7962,16 +7946,17 @@ function torneoTv(ctx, data, state = {}) {
     return [
       ...row(ctx, "seen", "L_KEEP", "", "", uniq(ctx.recent || []).slice(0, 5).map(seenCard)),
       ...row(ctx, "top", "L_TOP", "", "", data2.top10.map(topCard)),
+      ...data2.filas ? filasTv(data2, per) : [],
       ...row(ctx, "saga", "L_STORY", "", "", uniq(data2.sagas).map((g) => sagaCard2(ctx, g))),
       ...row(ctx, "anime", "L_ANIME", "", "", animeCells),
       ...row(ctx, "ep", "L_EP", "", "", uniq(data2.caps).slice(0, 8).map(epCard)),
-      ...row(ctx, "live", "L_LIVE", "", "", [...channels2, ...matches].slice(0, ROW_MAX)),
+      ...row(ctx, "live", "L_LIVE", "", "", [...channels2, ...matches].slice(0, data2.filas ? channels2.length + 6 : ROW_MAX)),
       ...row(ctx, "more", null, "M\xE1s secciones", "More sections", MORE.map((m, i) => moreChip(ctx, m, i)))
     ];
   };
   let rows2 = rowsOf(data);
   const cols = collections(ctx, data);
-  const first = list4[pick];
+  const first = list5[pick];
   const c = first && (first.backdrop || first.poster);
   const build = (n2) => ({ type: "Scaffold", immersive: true, body: { type: "Stack", key: "tv-torneo", children: [
     ...c ? [
@@ -7979,7 +7964,7 @@ function torneoTv(ctx, data, state = {}) {
       art("SHADE_TV", "es", { key: "tv-shade", positioned: place(0, 0, W, 424, W, H) })
     ] : [],
     { type: "SingleChildScrollView", key: "tv-page", positioned: FILL3, children: [
-      hero2(ctx, list4, pick, rows2.slice(0, n2).some((r) => r.key === "tv-row-anime") ? "tv-anime-" + data.anime.items[0].id : null, true),
+      hero2(ctx, list5, pick, rows2.slice(0, n2).some((r) => r.key === "tv-row-anime") ? "tv-anime-" + data.anime.items[0].id : null, true),
       ...cols ? [cols] : [],
       ...rows2.slice(0, n2)
     ] }
@@ -7989,9 +7974,13 @@ function torneoTv(ctx, data, state = {}) {
     rows2 = rowsOf(lighter(data));
     out = build(n);
   }
+  for (let per = 16; data.filas && per >= 6 && countNodes(out) > BUDGET; per -= 2) {
+    rows2 = rowsOf(data, per);
+    out = build(n);
+  }
   while (n > 0 && countNodes(out) > BUDGET) out = build(--n);
   const stops = stopsOf2(out.body);
-  if (!list4.length) firstStop(stops).autofocus = true;
+  if (!list5.length) firstStop(stops).autofocus = true;
   const opened = stops.find((s) => state.back?.main === [s.onTap.event, s.onTap.arg].filter(Boolean).join(":"));
   if (opened) {
     for (const s of stops) delete s.autofocus;
@@ -8009,6 +7998,164 @@ function stopsOf2(tree) {
   };
   walk(tree);
   return stops;
+}
+
+// src/ui/torneoEstados.js
+var GREY = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMIDUr7DwAEGgINHV3UCQAAAABJRU5ErkJggg==";
+var SENTENCE = ["No pudimos cargar el Inicio. Revisa tu conexi\xF3n.", "We couldn't load Home. Check your connection."];
+var lang4 = (ctx) => ctx.en ? "en" : "es";
+var grey = (key, x, y, w, h, W3, H3) => pic(GREY, void 0, { key, h: 16, positioned: place(x, y, w, h, W3, H3) });
+var greys = (id, boxes, W3, H3) => boxes.map(([x, y, w, h], i) => grey(`${id}-${i}`, x, y, w, h, W3, H3));
+var sign = (ctx, name, key, x, y, line, W3, H3, h = ART2[name].h) => art(name, lang4(ctx), { key, positioned: place(x, y - (h - line) / 2, h * ART2[name].w / ART2[name].h, h, W3, H3) });
+var retry = (ctx, key, shape, box2, W3, H3, extra) => press2(key, place(...box2, W3, H3), { event: "retry" }, [
+  art(shape, lang4(ctx), { positioned: FILL3 }),
+  { type: "Stack", key: key + "-ink", background: "primary", positioned: place(20, box2[3] / 4, box2[2] - 40, box2[3] / 2, box2[2], box2[3]), children: [
+    txt("Reintentar", "Retry", { key: key + "-t", style: "label", bold: true, maxLines: 1, textAlign: "center", positioned: { left: 0, right: 0, top: 0 } })
+  ] }
+], extra);
+function phonePage(ctx, key, blocks) {
+  return { type: "Scaffold", immersive: true, ...PLACES, body: { type: "ListView", key: "torneo", gap: 0, items: [
+    ...blocks,
+    space("end", (Number(ctx.insets?.bottom) || 0) + 88)
+  ] } };
+}
+function cargandoPhone(ctx) {
+  const thumbs = Array.from({ length: 10 }, (_, i) => [20 + i % 5 * 75.5, 630 + Math.floor(i / 5) * 100, 70, 96]);
+  return phonePage(ctx, "cargando", [
+    { type: "Column", key: "cargando", fill: true, children: [scene("hero", 412, 832, [
+      ...greys("g-hero", [[16, 350, 280, 38], [16, 404, 190, 38], [16, 470, 380, 10], [16, 495, 380, 10], [16, 532, 232, 50], [260, 532, 136, 50], ...thumbs], 412, 832),
+      ...topBar(ctx, 832),
+      sign(ctx, "L_PICK", "l-pick", 16, 594, 30, 412, 832)
+    ])] },
+    { type: "Column", key: "cargando-cols", fill: true, children: [scene("cols", 412, 650, [
+      art("BAND_COLS", lang4(ctx), { positioned: FILL3 }),
+      sign(ctx, "L_COLS", "l-cols", 16, 46, 52, 412, 650),
+      ...greys("g-cols", [[16, 106, 320, 14], [0, 190, 75, 288], [337, 190, 75, 288], [83, 143, 246, 382], [16, 542, 246, 52], [272, 542, 124, 52]], 412, 650)
+    ])] },
+    { type: "Column", key: "cargando-filas", fill: true, children: [scene("filas", 412, 420, greys(
+      "g-filas",
+      [[16, 20, 180, 30], ...[0, 1, 2, 3].map((i) => [16 + i * 108, 62, 96, 144]), [16, 232, 180, 30], ...[0, 1, 2, 3].map((i) => [16 + i * 108, 274, 96, 144])],
+      412,
+      420
+    ))] }
+  ]);
+}
+function errorPhone(ctx) {
+  const H3 = 560;
+  return phonePage(ctx, "sin-inicio", [{ type: "Column", key: "sin-inicio", fill: true, children: [scene("hero", 412, H3, [
+    art("BAND_COLS", lang4(ctx), { positioned: place(0, 130, 412, 430, 412, H3) }),
+    ...topBar(ctx, H3),
+    txt(...SENTENCE, { key: "sin-inicio-t", style: "h3", bold: true, maxLines: 4, textAlign: "center", positioned: { left: "8%", width: "84%", top: "40%" } }),
+    retry(ctx, "reintentar", "BTN_GOLD_232", [90, 360, 232, 50], 412, H3)
+  ])] }]);
+}
+function tvBar(ctx, Hbox, focus) {
+  const nodes = bar(ctx, Hbox, null);
+  if (focus) nodes.at(-1).children.at(-1).children.find((n) => n.key === "tv-nav-home").autofocus = true;
+  return nodes;
+}
+var tvPage = (children) => ({ type: "Scaffold", immersive: true, body: { type: "Stack", key: "tv-torneo", children: [
+  { type: "SingleChildScrollView", key: "tv-page", positioned: FILL3, children }
+] } });
+function cargandoTv(ctx) {
+  const W3 = 960, H3 = 540;
+  return tvPage([
+    { type: "Stack", key: "tv-hero", fill: true, children: [
+      pic(CLEAR, `${W3}:${H3}`),
+      ...tvBar(ctx, H3, true),
+      ...greys("g-hero", [
+        [48, 130, 380, 44],
+        [48, 186, 280, 44],
+        [48, 250, 240, 16],
+        [48, 306, 142, 46],
+        [198, 306, 178, 46],
+        ...Array.from({ length: 10 }, (_, i) => [52 + 89 * i, 400, 80, 118])
+      ], W3, H3),
+      sign(ctx, "L_PICK", "cargando", 48, 366, 28, W3, H3, 28)
+    ] },
+    { type: "Stack", key: "tv-cols", fill: true, children: [
+      pic(CLEAR, `${W3}:404`),
+      art("BAND_COLS_TV", "es", { key: "tv-band", positioned: FILL3 }),
+      sign(ctx, "L_COLS", "l-cols", 48, 23, 48, W3, 404, 48),
+      ...greys("g-cols", [[48, 90, 212, 270], ...[0, 1, 2, 3].map((i) => [268 + i * 164, 126, 156, 214])], W3, 404)
+    ] }
+  ]);
+}
+function errorTv(ctx) {
+  const W3 = 960, H3 = 540;
+  return tvPage([{ type: "Stack", key: "tv-hero", fill: true, children: [
+    pic(CLEAR, `${W3}:${H3}`),
+    art("BAND_COLS_TV", "es", { key: "tv-band", positioned: place(0, 136, W3, 404, W3, H3) }),
+    ...tvBar(ctx, H3, false),
+    txt(...SENTENCE, { key: "sin-inicio", style: "h2", bold: true, maxLines: 3, textAlign: "center", positioned: { left: "15%", width: "70%", top: "36%" } }),
+    retry(ctx, "reintentar", "BTN_GOLD_TV", [396, 330, 168, 46], W3, H3, { radius: "small", autofocus: true })
+  ] }]);
+}
+
+// src/torneoFilas.js
+var HTTPS3 = /^https:\/\//;
+var ESTRENOS2 = 10;
+var CARTAS = 12;
+var RECENT_SHOWN = 5;
+var list4 = (a) => Array.isArray(a) ? a : [];
+var clean2 = (a) => list4(a).filter((c) => c && c.id && c.ref && c.title && c.adult !== true);
+var image2 = (u) => typeof u === "string" && HTTPS3.test(u) ? u : null;
+function cardOfRow(c, wide2) {
+  const { rating, runtimeMinutes, overview, ...rest } = c;
+  const backdrop = image2(wide2) || image2(c.backdrop);
+  return {
+    ...rest,
+    poster: image2(c.poster) || backdrop,
+    ...backdrop ? { backdrop, art: backdrop } : {},
+    ...rating > 0 && rating <= 10 ? { nota: rating } : {},
+    ...runtimeMinutes > 0 ? { min: runtimeMinutes } : {}
+  };
+}
+function mixed(rails) {
+  const out = [];
+  for (let i = 0; rails.some((r) => r.items[i]); i++) for (const r of rails) if (r.items[i]) out.push(r.items[i]);
+  return out;
+}
+var unique = (cards2) => cards2.filter((c, i) => cards2.findIndex((x) => x.id === c.id) === i);
+function filasTorneo({ key, slides = [], rails = [], recent = [], country = [], langs = [], lang: lang5 = null }) {
+  const rows2 = list4(rails).map((r) => ({ ...r, items: clean2(r.items) })).filter((r) => r.items.length);
+  if (!rows2.length) return null;
+  const titles = unique(rows2.flatMap((r) => r.items));
+  const byId = new Map(titles.map((c) => [c.id, c]));
+  const movies = rows2.filter((r) => r.items[0].kind !== "series");
+  const fromSlides = clean2(slides).map((s) => cardOfRow({ ...byId.get(s.id) || {}, id: s.id, ref: s.ref, kind: s.kind, title: s.title }, s.image));
+  const estrenos = unique([...fromSlides, ...[...mixed(movies), ...mixed(rows2)].map((c) => cardOfRow(c))].filter((c) => c.poster)).slice(0, ESTRENOS2);
+  const rated = titles.filter((c) => c.rating > 0 && c.rating <= 10 && image2(c.poster)).sort((a, b) => b.rating - a.rating).slice(0, 10);
+  const cartas = rows2.filter((r) => r.ref).slice(0, CARTAS).map((r) => {
+    const img2 = r.items.map((c) => image2(c.backdrop) || image2(c.poster)).find(Boolean);
+    return { id: r.id, title: r.title, titleEn: r.title, ref: r.ref, ...img2 ? { img: img2, head: img2 } : {}, ids: [] };
+  });
+  const rest = list4(recent).slice(RECENT_SHOWN);
+  const canales = clean2(country);
+  const fila = (id, title2, titleEn, items, ref) => ({ id: "fila-" + id, title: title2, titleEn, ...ref ? { ref } : {}, items });
+  return {
+    v: 1,
+    serverKey: key,
+    estrenos,
+    duelo: [],
+    cartas,
+    estudios: [],
+    peleadores: [],
+    sagas: [],
+    ponte: null,
+    top10: rated.length === 10 ? rated.map((c) => cardOfRow(c)) : [],
+    anime: null,
+    caps: [],
+    canales,
+    langs: list4(langs),
+    lang: lang5,
+    filas: [
+      ...rest.length ? [fila("recent", "M\xE1s para seguir viendo", "More to keep watching", rest)] : [],
+      ...rows2.map((r) => fila(r.id, r.title, r.title, r.items, r.ref)),
+      // La placa del canal en vivo muestra 8.
+      ...canales.length > 8 ? [fila("country", "Canales de tu pa\xEDs", "Channels from your country", canales)] : []
+    ]
+  };
 }
 
 // src/ui/album.js
@@ -8077,7 +8224,7 @@ function tabs(ctx, shown, active) {
     }) }
   ] };
 }
-var chunks = (list4, n) => Array.from({ length: Math.ceil(list4.length / n) }, (_, i) => list4.slice(i * n, i * n + n));
+var chunks = (list5, n) => Array.from({ length: Math.ceil(list5.length / n) }, (_, i) => list5.slice(i * n, i * n + n));
 function rows(ctx, cards2, back) {
   if (ctx.tv) {
     const start = Math.max(0, cards2.findIndex((c) => back === "tPath:" + c.id));
@@ -8099,7 +8246,7 @@ function rows(ctx, cards2, back) {
   return chunks(cards2, 3).map((line) => framed(scene(`al-row-${line[0].id}`, 412, CARD_H + 10, line.map((c, i) => card3(ctx, c, { positioned: place(16 + i * 130, 0, CARD_W, CARD_H, 412, CARD_H + 10) })))));
 }
 function albumView(ctx, data, state) {
-  const lang4 = ctx.en ? "en" : "es";
+  const lang5 = ctx.en ? "en" : "es";
   const groups2 = groupsOf(data);
   const shown = TABS2.filter(([id]) => groups2[id].length);
   const active = groups2[state?.aTab]?.length ? state.aTab : shown[0]?.[0];
@@ -8108,11 +8255,11 @@ function albumView(ctx, data, state) {
   const line = active ? lineOf3(active, groups2) : ["Este servidor todav\xEDa no tiene cartas.", "This server has no cards yet."];
   const parts = [
     ...ctx.tv ? [] : [backButton(ctx, 14 + top, W3, H3)],
-    art("L_ALBUM_BIG", lang4, { positioned: place(x, y, ART2.L_ALBUM_BIG.w, ART2.L_ALBUM_BIG.h, W3, H3) }),
+    art("L_ALBUM_BIG", lang5, { positioned: place(x, y, ART2.L_ALBUM_BIG.w, ART2.L_ALBUM_BIG.h, W3, H3) }),
     column(place(x, y + 60, 390, 24, W3, H3), [txt(line[0], line[1], { style: ctx.tv ? "p" : "h4", maxLines: 1 })])
   ];
   const head = ctx.tv ? { type: "Stack", key: "al-head", fill: true, h: H3, children: parts } : scene("al-head", W3, H3, parts);
-  const list4 = { type: "ListView", key: `al-list-${ctx.visit || 0}`, items: [
+  const list5 = { type: "ListView", key: `al-list-${ctx.visit || 0}`, items: [
     framed(head),
     ...active ? [tabs(ctx, shown, active), { type: "Spacer", key: "al-gap", h: 16 }, ...rows(ctx, groups2[active].slice(0, MAX_CARDS), state?.back?.album)] : [],
     space("al-end", (ctx.insets?.bottom || 0) + 32)
@@ -8120,7 +8267,7 @@ function albumView(ctx, data, state) {
   return screen({ type: "Stack", key: "album", children: [
     pic(SOLID.violet, "9:16", { positioned: ALL }),
     // Kino solo guarda el sitio de una lista que cuelga de una Column; en la TV, al volver, manda el foco.
-    ctx.tv ? { ...list4, positioned: FILL3 } : { type: "Column", key: "al-frame", positioned: FILL3, children: [list4] }
+    ctx.tv ? { ...list5, positioned: FILL3 } : { type: "Column", key: "al-frame", positioned: FILL3, children: [list5] }
   ] }, ctx.tv ? void 0 : PLACES);
 }
 
@@ -8189,37 +8336,37 @@ var nextButton = (ctx, x, y, W3, H3, style, extra) => press2("next", place(x, y,
   art("BTN_GOLD_380", ctx.en ? "en" : "es", { positioned: ALL }),
   middle(place(16, 0, 348, 50, 380, 50), txt("Probar el siguiente", "Try the next one", { style, bold: true, maxLines: 1 }), ON_GOLD)
 ], { radius: "small", ...extra });
-function tvServers(ctx, list4, current2, most) {
-  const W3 = 960, H3 = 540, lang4 = ctx.en ? "en" : "es";
-  const here = list4.some(({ s }) => s.i === current2);
+function tvServers(ctx, list5, current2, most) {
+  const W3 = 960, H3 = 540, lang5 = ctx.en ? "en" : "es";
+  const here = list5.some(({ s }) => s.i === current2);
   return screen({ type: "Stack", key: "servers", children: [
     pic(CLEAR, "16:9"),
     pic(SOLID.sheet, "9:16", { positioned: ALL }),
     backButton(ctx, 40, W3, H3, 48),
-    art("L_SERVER", lang4, { positioned: place(48, 108, ART2.L_SERVER.w, ART2.L_SERVER.h, W3, H3) }),
+    art("L_SERVER", lang5, { positioned: place(48, 108, ART2.L_SERVER.w, ART2.L_SERVER.h, W3, H3) }),
     column(place(48, 156, 380, 64, W3, H3), [txt(...INTRO, { style: "caption", maxLines: 3 })]),
     nextButton(ctx, 48, 236, W3, H3, "label", here ? {} : { autofocus: true }),
     { type: "ListView", key: "srv-list", positioned: place(452, 0, 460, H3, W3, H3), items: [
       space("srv-top", 32),
-      ...list4.map(({ s, c }) => framed(row2(ctx, s, c, s.i === current2, most))),
+      ...list5.map(({ s, c }) => framed(row2(ctx, s, c, s.i === current2, most))),
       space("srv-end", 32)
     ] }
   ] });
 }
 function servidoresView(ctx, { current: current2, items }, countsFor2) {
-  const lang4 = ctx.en ? "en" : "es";
-  const list4 = items.slice(0, MAX_SERVERS2).map((s) => ({ s, c: countsFor2(s.i) }));
-  const most = Math.max(0, ...list4.map((x) => x.c?.pelis || 0));
-  if (ctx.tv) return tvServers(ctx, list4, current2, most);
+  const lang5 = ctx.en ? "en" : "es";
+  const list5 = items.slice(0, MAX_SERVERS2).map((s) => ({ s, c: countsFor2(s.i) }));
+  const most = Math.max(0, ...list5.map((x) => x.c?.pelis || 0));
+  if (ctx.tv) return tvServers(ctx, list5, current2, most);
   const top = ctx.insets?.top || 0;
   const W3 = 412, H3 = 306 + top;
   const first = readTorneo()?.estrenos[0], photo = first?.art ? imgUrl(first.art) : first?.poster;
   const head = scene("srv-head", W3, H3, [
     ...photo ? [box(photo, 0, 0, W3, 130 + top, W3, H3, { focus: "top", opacity: 0.4 })] : [],
-    art("SHEET_SERVER", lang4, { focus: "top", positioned: place(0, 72 + top, W3, 234, W3, H3) }),
+    art("SHEET_SERVER", lang5, { focus: "top", positioned: place(0, 72 + top, W3, 234, W3, H3) }),
     backButton(ctx, 14 + top, W3, H3),
     // la X la pone Kino
-    art("L_SERVER", lang4, { positioned: place(16, 128 + top, ART2.L_SERVER.w, ART2.L_SERVER.h, W3, H3) }),
+    art("L_SERVER", lang5, { positioned: place(16, 128 + top, ART2.L_SERVER.w, ART2.L_SERVER.h, W3, H3) }),
     column(place(16, 170 + top, 380, 56, W3, H3), [txt(...INTRO, { style: "label", maxLines: 3 })]),
     nextButton(ctx, 16, 226 + top, W3, H3, "h4", {})
   ]);
@@ -8227,7 +8374,7 @@ function servidoresView(ctx, { current: current2, items }, countsFor2) {
     pic(SOLID.sheet, "9:16", { positioned: ALL }),
     { type: "ListView", key: "srv-list", positioned: FILL3, items: [
       framed(head),
-      ...list4.map(({ s, c }) => framed(row2(ctx, s, c, s.i === current2, most))),
+      ...list5.map(({ s, c }) => framed(row2(ctx, s, c, s.i === current2, most))),
       space("srv-end", (ctx.insets?.bottom || 0) + 32)
     ] }
   ] });
@@ -8257,6 +8404,7 @@ var pinDialog = () => ({
 // src/screen.js
 var VIEWS = { torneoPhone, torneoMas, torneoTv, caminoView, albumView, servidoresView };
 var NODE_BUDGET2 = 590;
+var RETRY_MS = 3 * 60 * 1e3;
 var TORNEO_STATE = () => ({ tPick: 0, tCard: 0, tFight: 0, tDuel: { a: 0, b: 1, next: 2, win: -1 }, tAnime: null, tChannel: -1, aTab: "temas" });
 var dbgUrl = (u) => {
   try {
@@ -8313,7 +8461,6 @@ var liveFeedData = null;
 var liveFeedTried = false;
 var homeLangsList = null;
 var countryCards = null;
-var sportsRows = null;
 var recentCards = null;
 var matchList = null;
 var torneoTried = null;
@@ -8324,6 +8471,7 @@ var found = null;
 var liveFound = null;
 var pickServers = null;
 var cacheKey = null;
+var mustRefetch = false;
 var raceTried = false;
 var deferred = /* @__PURE__ */ new Set();
 var autoPickTried = false;
@@ -8362,7 +8510,6 @@ function resetCaches() {
   liveFeedTried = false;
   homeLangsList = null;
   countryCards = null;
-  sportsRows = null;
   recentCards = null;
   torneoTried = null;
   caminosTried = null;
@@ -8373,21 +8520,31 @@ function resetCaches() {
   liveFound = null;
   onlyCat.clear();
 }
+function forgetTries() {
+  torneoTried = null;
+  for (const [lang5, m] of homeRails) if (![...m.values()].some(Boolean)) {
+    homeRails.delete(lang5);
+    homePlan.delete(lang5);
+    homeHeroDone.delete(lang5);
+  }
+  for (const [lang5, plan] of homePlan) if (!plan.length) homePlan.delete(lang5);
+  for (const lang5 of homeFeedTried) if (!homeFeedData.has(lang5) && !homeRails.has(lang5)) homeFeedTried.delete(lang5);
+}
 var HOME_SNAP_PREFIX = "homeSnap:";
 var SNAP_V = 3;
 var SNAP_MAX = 6 * 1024 - 100;
 var slimCard = (c) => ({ id: c.id, ref: c.ref, title: c.title, ...c.kind ? { kind: c.kind } : {}, ...c.poster ? { poster: c.poster } : {} });
-var snapKey = (tab, lang4) => HOME_SNAP_PREFIX + "v" + SNAP_V + ":" + serverKey() + ":" + tab + ":" + (lang4 || "-");
+var snapKey = (tab, lang5) => HOME_SNAP_PREFIX + "v" + SNAP_V + ":" + serverKey() + ":" + tab + ":" + (lang5 || "-");
 var slimRail = (r, per) => ({ id: r.id, title: r.title, ref: r.ref, items: (r.items || []).slice(0, per).map(slimCard) });
-function writeTabSnap(tab, lang4, slides, rails) {
+function writeTabSnap(tab, lang5, slides, rails) {
   try {
     if (!rails || !rails.length) return;
     for (const maxRails of [rails.length, 10, 8, 6, 4, 3]) {
       for (let per = 10; per >= 5; per -= 2) {
-        const slim3 = { v: SNAP_V, slides: (slides || []).slice(0, FEATURED).map(slimCard), rails: rails.slice(0, maxRails).map((r) => slimRail(r, per)) };
-        const text3 = JSON.stringify(slim3);
+        const slim4 = { v: SNAP_V, slides: (slides || []).slice(0, FEATURED).map(slimCard), rails: rails.slice(0, maxRails).map((r) => slimRail(r, per)) };
+        const text3 = JSON.stringify(slim4);
         if (jsonSize(text3) <= SNAP_MAX) {
-          put(snapKey(tab, lang4), text3);
+          put(snapKey(tab, lang5), text3);
           return;
         }
       }
@@ -8395,22 +8552,22 @@ function writeTabSnap(tab, lang4, slides, rails) {
   } catch (_) {
   }
 }
-function readSnap(tab, lang4) {
+function readSnap(tab, lang5) {
   try {
-    const o = JSON.parse(kino.storage.get(snapKey(tab, lang4)) || "null");
+    const o = JSON.parse(kino.storage.get(snapKey(tab, lang5)) || "null");
     return o && o.v === SNAP_V && Array.isArray(o.rails) && o.rails.length ? o : null;
   } catch (_) {
     return null;
   }
 }
-function writeHomeSnap(lang4) {
-  const m = homeRails.get(lang4);
+function writeHomeSnap(lang5) {
+  const m = homeRails.get(lang5);
   if (!m) return;
-  const plan = homePlan.get(lang4) || [];
+  const plan = homePlan.get(lang5) || [];
   const rails = plan.map((p) => m.get(`${p.kind}:${p.id}`)).filter((e) => e && e.card).map((e) => e.card);
-  writeTabSnap("home", lang4, homeSlides.get(lang4) || [], rails);
+  writeTabSnap("home", lang5, homeSlides.get(lang5) || [], rails);
 }
-var readHomeSnap = (lang4) => readSnap("home", lang4);
+var readHomeSnap = (lang5) => readSnap("home", lang5);
 function syncServer() {
   const key = serverKey();
   if (cacheKey === null || cacheKey === "") {
@@ -8463,15 +8620,15 @@ function rememberFound(cards2) {
 }
 var railCards = (rails) => rails.map((r) => ({ id: r.id, title: r.title, ref: r.ref, items: r.items.map(cardOf) }));
 var channelCard2 = (i) => ({ id: i.id, ref: i.ref, title: i.title, kind: "live", poster: i.logo, ...i.adult ? { adult: true } : {} });
-async function loadVodTab(tab, lang4, { home: home3 = false, offset = 0 } = {}) {
+async function loadVodTab(tab, lang5, { home: home3 = false, offset = 0 } = {}) {
   const kind = tab === "movies" ? "vod" : "series";
   const maxRails = home3 ? tab === "movies" ? 7 : 4 : RAILS_PER_TAB;
-  const info2 = await loadRailsInfo(kind, maxRails, RAIL_ITEMS, { lang: lang4, home: home3, offset });
+  const info2 = await loadRailsInfo(kind, maxRails, RAIL_ITEMS, { lang: lang5, home: home3, offset });
   const wantFeatured = home3 && tab === "series" ? 0 : FEATURED;
   const featured2 = info2.rails.flatMap((r) => r.items).filter((i) => i.overview).slice(0, wantFeatured);
   if (featured2.length) await enrichFeatured(kind, featured2, wantFeatured);
   const rails = info2.rails.map((r) => ({ ...r, items: r.items.map(withFicha) }));
-  const key = `${home3 ? "home-" : ""}${tab}:${lang4}`;
+  const key = `${home3 ? "home-" : ""}${tab}:${lang5}`;
   const prev = offset > 0 ? memo2.get(key) : null;
   const have = new Set(prev ? prev.rails.map((r) => r.id) : []);
   const fresh = railCards(rails).filter((r) => !have.has(r.id));
@@ -8479,19 +8636,19 @@ async function loadVodTab(tab, lang4, { home: home3 = false, offset = 0 } = {}) 
 }
 var HOME_MOVIES = 7;
 var HOME_SERIES = 4;
-async function loadHomeFeed(lang4, opts) {
-  homeFeedTried.add(lang4);
+async function loadHomeFeed(lang5, opts) {
+  homeFeedTried.add(lang5);
   let feed = null;
   try {
-    feed = await fetchHomeFeed(serverKey(), lang4, opts);
+    feed = await fetchHomeFeed(serverKey(), lang5, opts);
   } catch (_) {
     feed = null;
   }
   if (!feed || !feed.rows.length) return;
-  const key = feed.lang && isLang(feed.lang) ? feed.lang : lang4;
+  const key = feed.lang && isLang(feed.lang) ? feed.lang : lang5;
   const entry = { slides: feed.slides || [], rows: feed.rows, langs: feed.langs || [], movies: feed.movies || null, series: feed.series || null };
   homeFeedData.set(key, entry);
-  console.log("[dbg] feed ok wanted=" + lang4 + " feed.lang=" + feed.lang + " storedUnder=" + key + (key !== lang4 ? " MISMATCH(wanted!=feed)" : "") + " movies=" + (feed.movies ? feed.movies.rows.length : 0));
+  console.log("[dbg] feed ok wanted=" + lang5 + " feed.lang=" + feed.lang + " storedUnder=" + key + (key !== lang5 ? " MISMATCH(wanted!=feed)" : "") + " movies=" + (feed.movies ? feed.movies.rows.length : 0));
   if (Array.isArray(feed.langs) && feed.langs.length) homeLangsList = feed.langs;
   writeTabSnap("home", key, feed.slides, feed.rows);
   if (feed.movies) writeTabSnap("movies", key, feed.movies.slides, feed.movies.rows);
@@ -8510,36 +8667,36 @@ async function loadLiveFeed(opts) {
   liveFeedData = { slides: [], rails, langs: [], lang: null, partial: false };
   writeTabSnap("live", "-", [], rails);
 }
-async function loadHomePlan(lang4) {
+async function loadHomePlan(lang5) {
   const [mv, sr] = await Promise.all([
-    homeRailPlan("vod", HOME_MOVIES, lang4).catch(() => ({ cats: [] })),
-    homeRailPlan("series", HOME_SERIES, lang4).catch(() => ({ cats: [] }))
+    homeRailPlan("vod", HOME_MOVIES, lang5).catch(() => ({ cats: [] })),
+    homeRailPlan("series", HOME_SERIES, lang5).catch(() => ({ cats: [] }))
   ]);
   const plan = [
     ...mv.cats.map((c) => ({ kind: "movies", id: c.id, title: c.title })),
     ...sr.cats.map((c) => ({ kind: "series", id: c.id, title: c.title }))
   ];
-  homePlan.set(lang4, plan);
+  homePlan.set(lang5, plan);
   if (Array.isArray(mv.langs) && mv.langs.length) homeLangsList = mv.langs;
-  if (!homeRails.has(lang4)) homeRails.set(lang4, /* @__PURE__ */ new Map());
+  if (!homeRails.has(lang5)) homeRails.set(lang5, /* @__PURE__ */ new Map());
 }
-async function loadHomeRail(kindTab, lang4, catId) {
+async function loadHomeRail(kindTab, lang5, catId) {
   const kind = kindTab === "movies" ? "vod" : "series";
-  const rail2 = await oneRail(kind, catId, RAIL_ITEMS, lang4);
-  if (!homeRails.has(lang4)) homeRails.set(lang4, /* @__PURE__ */ new Map());
+  const rail2 = await oneRail(kind, catId, RAIL_ITEMS, lang5);
+  if (!homeRails.has(lang5)) homeRails.set(lang5, /* @__PURE__ */ new Map());
   const slot = `${kindTab}:${catId}`;
   if (!rail2 || !rail2.items || !rail2.items.length) {
-    homeRails.get(lang4).set(slot, null);
+    homeRails.get(lang5).set(slot, null);
     return;
   }
   const full = { ...rail2, items: rail2.items.map(withFicha) };
-  homeRails.get(lang4).set(slot, { rail: full, card: railCards([full])[0] });
-  writeHomeSnap(lang4);
+  homeRails.get(lang5).set(slot, { rail: full, card: railCards([full])[0] });
+  writeHomeSnap(lang5);
 }
-async function loadHomeHero(lang4) {
-  const m = homeRails.get(lang4);
+async function loadHomeHero(lang5) {
+  const m = homeRails.get(lang5);
   if (!m) return;
-  const plan = homePlan.get(lang4) || [];
+  const plan = homePlan.get(lang5) || [];
   const loaded = plan.map((p) => m.get(`${p.kind}:${p.id}`)).filter((e) => e && e.rail);
   const oneEachVod = loaded.filter((e) => e.rail.id.startsWith("vod-")).map((e) => e.rail.items[0]).filter(Boolean);
   const oneEachSr = loaded.filter((e) => e.rail.id.startsWith("series-")).map((e) => e.rail.items[0]).filter(Boolean);
@@ -8555,8 +8712,8 @@ async function loadHomeHero(lang4) {
     for (const s of slidesOf([refreshed])) if (slides.length < FEATURED && !slides.some((x) => x.id === s.id)) slides.push(s);
   }
   if (slides.length) {
-    homeSlides.set(lang4, slides);
-    writeHomeSnap(lang4);
+    homeSlides.set(lang5, slides);
+    writeHomeSnap(lang5);
   }
 }
 async function loadLiveTab() {
@@ -8615,16 +8772,16 @@ async function loadRecent() {
   recentCards = out;
 }
 var countryOn = () => homeCountry() !== "none";
-function feedTabFor(tab, lang4) {
-  const f = homeFeedData.get(lang4);
+function feedTabFor(tab, lang5) {
+  const f = homeFeedData.get(lang5);
   if (!f) return null;
   const t = tab === "movies" ? f.movies : tab === "series" ? f.series : null;
   return t && Array.isArray(t.rows) && t.rows.length ? t : null;
 }
 var FEED_LIST_TIMEOUT_MS = 2500;
 async function race(opts) {
-  const lang4 = opts && opts.lang || LANG_ORDER[0];
-  const feeds = () => publishedFeeds({ timeoutMs: FEED_LIST_TIMEOUT_MS }).then((paths) => paths ? (key) => hasHomeFeed(paths, key, lang4) : null);
+  const lang5 = opts && opts.lang || LANG_ORDER[0];
+  const feeds = () => publishedFeeds({ timeoutMs: FEED_LIST_TIMEOUT_MS }).then((paths) => paths ? (key) => hasHomeFeed(paths, key, lang5) : null);
   const r = await raceFirstServer({ ...opts, feeds }).catch(() => ({ ok: false }));
   if (r && r.late && !deferred.has("race")) {
     deferred.add("race");
@@ -8652,41 +8809,37 @@ async function autoPick(opts) {
 var dailyHealth = () => panelsStale() ? ["panels"] : [];
 var checkKind = (unit) => unit === "panels" || panelsStale() ? "full" : "live";
 var SRVS = "srvs";
-var torneoCapable = (device, caps) => Array.isArray(caps) && caps.includes(device === "tv" ? "focusDetails" : "immersive");
-function unitsFor(tab, lang4, capable = false) {
+function unitsFor(tab, lang5) {
   if (!serverChosen()) return raceTried ? ["health", "autopick", "pick"] : ["race"];
   const hBefore = pickedNow ? [] : ["hcheck"];
   const hAfter = [SRVS, "health", ...dailyHealth()];
-  if (tab === "home" && capable) {
-    if (readTorneo()) return ["torneo", "recent", "sports", "caminos", SRVS, "index", ...dailyHealth()];
-    return ["torneo", ...unitsFor(tab, lang4)];
-  }
+  if (tab === "home" && readTorneo()) return ["torneo", "recent", "sports", "caminos", SRVS, "index", ...dailyHealth()];
   if (tab === "home") {
-    if (homeFeedData.has(lang4)) return [`hfeed:${lang4}`, ...countryOn() ? ["country"] : [], "recent", "sports", SRVS, "index", ...dailyHealth()];
-    const plan = homePlan.get(lang4) || [];
-    const railUnits = plan.map((p) => `hrail:${p.kind}:${lang4}:${p.id}`);
-    const heroUnit = railUnits.length ? [`hhero:${lang4}`] : [];
-    return [`hfeed:${lang4}`, ...hBefore, `hplan:${lang4}`, ...railUnits, ...heroUnit, ...countryOn() ? ["country"] : [], "recent", "sports", SRVS, "index", "health", ...dailyHealth()];
+    if (homeFeedData.has(lang5)) return ["torneo", `hfeed:${lang5}`, ...countryOn() ? ["country"] : [], "recent", "sports", SRVS, "index", ...dailyHealth()];
+    const plan = homePlan.get(lang5) || [];
+    const railUnits = plan.map((p) => `hrail:${p.kind}:${lang5}:${p.id}`);
+    const heroUnit = railUnits.length ? [`hhero:${lang5}`] : [];
+    return ["torneo", `hfeed:${lang5}`, ...hBefore, `hplan:${lang5}`, ...railUnits, ...heroUnit, ...countryOn() ? ["country"] : [], "recent", "sports", SRVS, "index", "health", ...dailyHealth()];
   }
   if (tab === "movies" || tab === "series") {
-    if (feedTabFor(tab, lang4)) return [`hfeed:${lang4}`, SRVS, ...dailyHealth()];
-    if (!homeFeedTried.has(lang4)) return [`hfeed:${lang4}`, ...hBefore, `tab:${tab}:${lang4}`, ...hAfter];
-    return [...hBefore, `tab:${tab}:${lang4}`, ...hAfter];
+    if (feedTabFor(tab, lang5)) return [`hfeed:${lang5}`, SRVS, ...dailyHealth()];
+    if (!homeFeedTried.has(lang5)) return [`hfeed:${lang5}`, ...hBefore, `tab:${tab}:${lang5}`, ...hAfter];
+    return [...hBefore, `tab:${tab}:${lang5}`, ...hAfter];
   }
   if (tab === "live") {
     if (liveFeedData) return ["lfeed", SRVS, ...dailyHealth()];
     if (!liveFeedTried) return ["lfeed", ...hBefore, "tab:live", ...hAfter];
     return [...hBefore, "tab:live", ...hAfter];
   }
-  return [...hBefore, `tab:${tab}:${lang4}`, ...hAfter];
+  return [...hBefore, `tab:${tab}:${lang5}`, ...hAfter];
 }
 function memoKey(unit) {
-  const [prefix, tab, lang4] = unit.split(":");
+  const [prefix, tab, lang5] = unit.split(":");
   if (tab === "live") return "live";
-  return prefix === "home" ? `home-${tab}:${lang4}` : `${tab}:${lang4}`;
+  return prefix === "home" ? `home-${tab}:${lang5}` : `${tab}:${lang5}`;
 }
 function isDone(unit) {
-  if (unit === "sports") return sportsRows !== null;
+  if (unit === "sports") return matchList !== null;
   if (unit === "torneo") return torneoTried === serverKey();
   if (unit === "caminos") return caminosTried === serverKey();
   if (unit === "country") return countryCards !== null;
@@ -8704,39 +8857,28 @@ function isDone(unit) {
   if (unit.startsWith("hplan:")) return homePlan.has(unit.slice("hplan:".length));
   if (unit.startsWith("hhero:")) return homeHeroDone.has(unit.slice("hhero:".length));
   if (unit.startsWith("hrail:")) {
-    const [, kind, lang4, id] = unit.split(":");
-    const m = homeRails.get(lang4);
+    const [, kind, lang5, id] = unit.split(":");
+    const m = homeRails.get(lang5);
     return !!m && m.has(`${kind}:${id}`);
   }
   return memo2.has(memoKey(unit));
 }
-function pendingUnit(state, tab, capable) {
+function pendingUnit(state, tab) {
   const failed = state.failed || {};
-  const lang4 = wantedLang(state);
-  return unitsFor(tab, lang4, capable).find((u) => !isDone(u) && !failed[u]) || null;
+  const lang5 = wantedLang(state);
+  return unitsFor(tab, lang5).find((u) => !isDone(u) && !failed[u]) || null;
 }
 async function runUnit(unit, opts) {
   const until = opts && opts.until || 0;
   if (unit === "sports") {
-    const two2 = (n) => String(n).padStart(2, "0");
-    const hhmm = (iso) => {
-      const d = new Date(iso);
-      return two2(d.getHours()) + ":" + two2(d.getMinutes());
-    };
     matchList = await fetchMatches();
-    sportsRows = matchList.slice(0, 6).map((m) => ({
-      id: m.id,
-      query: matchQuery(m),
-      title: `${m.home.name} vs ${m.away.name}`,
-      subtitle: m.elapsed != null ? `${m.league} \xB7 ${m.gh ?? 0}-${m.ga ?? 0} (${m.elapsed}')` : `${m.league} \xB7 ${hhmm(m.date)}`,
-      logo: m.home.logo
-    }));
   } else if (unit === "country") {
     const row3 = await countryRow(20);
     countryCards = row3 ? row3.items.map(cardOf) : [];
   } else if (unit === "torneo") {
     torneoTried = serverKey();
-    await refreshTorneo(until ? { timeoutMs: Math.max(1e3, until - Date.now()) } : {});
+    await refreshTorneo({ force: mustRefetch, ...until ? { timeoutMs: Math.max(1e3, until - Date.now()) } : {} });
+    mustRefetch = false;
   } else if (unit === "caminos") {
     const key = caminosTried = serverKey();
     if (await loadCaminos()) caminosKey = key;
@@ -8765,15 +8907,15 @@ async function runUnit(unit, opts) {
     await loadHomeHero(unit.slice("hhero:".length));
     homeHeroDone.add(unit.slice("hhero:".length));
   } else if (unit.startsWith("hrail:")) {
-    const [, kind, lang4, id] = unit.split(":");
-    await loadHomeRail(kind, lang4, id);
+    const [, kind, lang5, id] = unit.split(":");
+    await loadHomeRail(kind, lang5, id);
   } else {
-    const [prefix, tab, lang4] = unit.split(":");
+    const [prefix, tab, lang5] = unit.split(":");
     if (tab === "live") await loadLiveTab();
-    else await loadVodTab(tab, lang4, { home: prefix === "home" });
+    else await loadVodTab(tab, lang5, { home: prefix === "home" });
   }
 }
-function tabData(tab, lang4, state = {}) {
+function tabData(tab, lang5, state = {}) {
   if (tab === "live") {
     if (liveFeedData) return liveFeedData;
     const m2 = memo2.get("live");
@@ -8782,67 +8924,81 @@ function tabData(tab, lang4, state = {}) {
     return snap3 ? { slides: [], rails: cleanRails(snap3.rails, langNow()), langs: [], lang: null, partial: false, stale: true } : null;
   }
   if (tab !== "home") {
-    const feedTab = feedTabFor(tab, lang4);
-    const fromFeed = feedTab ? { slides: (feedTab.slides || []).slice(0, FEATURED), rails: feedTab.rows, cats: feedTab.cats || [], langs: homeLangsList, lang: lang4, partial: false, hasMore: false } : null;
-    const snap3 = !memo2.get(`${tab}:${lang4}`) && !fromFeed ? readSnap(tab, lang4) : null;
-    const fromSnap = snap3 ? { slides: (snap3.slides || []).slice(0, FEATURED), rails: snap3.rails, cats: [], langs: homeLangsList, lang: lang4, partial: false, hasMore: false, stale: true } : null;
-    const base = memo2.get(`${tab}:${lang4}`) || fromFeed || fromSnap;
-    const one = base && state.cat ? onlyCat.get(`${tab}:${lang4}:${state.cat}`) : null;
+    const feedTab = feedTabFor(tab, lang5);
+    const fromFeed = feedTab ? { slides: (feedTab.slides || []).slice(0, FEATURED), rails: feedTab.rows, cats: feedTab.cats || [], langs: homeLangsList, lang: lang5, partial: false, hasMore: false } : null;
+    const snap3 = !memo2.get(`${tab}:${lang5}`) && !fromFeed ? readSnap(tab, lang5) : null;
+    const fromSnap = snap3 ? { slides: (snap3.slides || []).slice(0, FEATURED), rails: snap3.rails, cats: [], langs: homeLangsList, lang: lang5, partial: false, hasMore: false, stale: true } : null;
+    const base = memo2.get(`${tab}:${lang5}`) || fromFeed || fromSnap;
+    const one = base && state.cat ? onlyCat.get(`${tab}:${lang5}:${state.cat}`) : null;
     return one ? { ...base, rails: one.rails, hasMore: false, catSel: state.cat } : base ? { ...base, catSel: "" } : null;
   }
   const rnd = (rows2) => randomizeHome(rows2, homeSeed);
-  const feed = homeFeedData.get(lang4);
-  if (feed) return { slides: (feed.slides || []).slice(0, FEATURED), rails: rnd(feed.rows), langs: homeLangsList || feed.langs, lang: lang4, partial: false };
-  const plan = homePlan.get(lang4) || [];
-  const m = homeRails.get(lang4);
+  const feed = homeFeedData.get(lang5);
+  if (feed) return { slides: (feed.slides || []).slice(0, FEATURED), rails: rnd(feed.rows), langs: homeLangsList || feed.langs, lang: lang5, partial: false };
+  const plan = homePlan.get(lang5) || [];
+  const m = homeRails.get(lang5);
   const freshRails = m ? plan.map((p) => m.get(`${p.kind}:${p.id}`)).filter((e) => e && e.card).map((e) => e.card) : [];
-  const allDone = homePlan.has(lang4) && plan.length > 0 && m && m.size >= plan.length;
-  const fresh = () => ({ slides: (homeSlides.get(lang4) || []).slice(0, FEATURED), rails: allDone ? rnd(freshRails) : freshRails, langs: homeLangsList, lang: lang4, partial: false });
-  const snap2 = readHomeSnap(lang4);
-  if (snap2 && !allDone) return { slides: (snap2.slides || []).slice(0, FEATURED), rails: rnd(snap2.rails), langs: homeLangsList, lang: lang4, partial: false, stale: true };
+  const allDone = homePlan.has(lang5) && plan.length > 0 && m && m.size >= plan.length;
+  const fresh = () => ({ slides: (homeSlides.get(lang5) || []).slice(0, FEATURED), rails: allDone ? rnd(freshRails) : freshRails, langs: homeLangsList, lang: lang5, partial: false });
+  const snap2 = readHomeSnap(lang5);
+  if (snap2 && !allDone) return { slides: (snap2.slides || []).slice(0, FEATURED), rails: rnd(snap2.rails), langs: homeLangsList, lang: lang5, partial: false, stale: true };
   if (freshRails.length) return fresh();
-  if (snap2) return { slides: (snap2.slides || []).slice(0, FEATURED), rails: rnd(snap2.rails), langs: homeLangsList, lang: lang4, partial: false, stale: true };
+  if (snap2) return { slides: (snap2.slides || []).slice(0, FEATURED), rails: rnd(snap2.rails), langs: homeLangsList, lang: lang5, partial: false, stale: true };
   return null;
 }
 var tabOf2 = (state, route) => {
   const a = route && route.args && typeof route.args === "object" ? route.args : {};
   return TAB_IDS.includes(state.tab) ? state.tab : TAB_IDS.includes(a.tab) ? a.tab : storedTab() || TAB_IDS[0];
 };
+function sinTitulos(c, failed, timer) {
+  const vctx = viewCtx(c);
+  const tree = failed ? vctx.tv ? errorTv(vctx) : errorPhone(vctx) : vctx.tv ? cargandoTv(vctx) : cargandoPhone(vctx);
+  return { ...tree, ...timer };
+}
+var TICK = { every: { ms: POLL_MS, event: "tick" } };
+var LATER = { every: { ms: RETRY_MS, event: "hrefresh" } };
+function rowsData(lang5, state) {
+  const data = tabData("home", lang5, state);
+  return data ? filasTorneo({ key: serverKey(), slides: data.slides, rails: data.rails, recent: recentCards || [], country: countryCards || [], langs: data.langs || [], lang: data.lang }) : null;
+}
+var bringsRows = (unit) => unit === "torneo" || unit === "hcheck" || /^(hfeed|hplan|hrail):/.test(unit);
+function homeView(c, state) {
+  const file = readTorneo();
+  const data = file || rowsData(wantedLang(state), state);
+  if (data) return torneoScreen(c, data, state);
+  const unit = pendingUnit(state, "home");
+  const waiting = unit !== null && bringsRows(unit);
+  return tgDecorate(sinTitulos(c, !waiting, unit !== null ? TICK : LATER), c);
+}
 var dbgLastView = "";
 function mainView(ctx) {
   const state = ctx.state || {};
   if (!serverChosen()) {
     const f = state.failed || {};
-    if (!raceTried) return verifyingView({ device: ctx.device });
-    if (!healthReady() && !f.health) return verifyingView({ device: ctx.device });
-    if (!autoPickTried && !f.autopick) return verifyingView({ device: ctx.device });
-    return firstPickView({ servers: pickServers, failed: !!f.pick, device: ctx.device });
+    if (!raceTried || !healthReady() && !f.health || !autoPickTried && !f.autopick) return sinTitulos(ctx, false, TICK);
+    if (!pickServers) return sinTitulos(ctx, !!f.pick, f.pick ? LATER : TICK);
+    return firstPickView({ servers: pickServers });
   }
   const tab = tabOf2(state, ctx.route);
-  const lang4 = wantedLang(state);
-  const capable = torneoCapable(ctx.device, ctx.caps);
-  const torneo = tab === "home" && capable ? readTorneo() : null;
-  if (torneo) return torneoScreen(ctx, torneo, state);
-  const data = tabData(tab, lang4, state);
+  if (tab === "home") return homeView(ctx, state);
+  const lang5 = wantedLang(state);
+  const data = tabData(tab, lang5, state);
   {
-    const sig = tab + "|" + lang4 + "|" + (data ? data.stale ? "snap" : "data:" + (data.rails || []).length : "null") + "|" + (homeFeedData.has(lang4) ? "feed" : "nofeed");
+    const sig = tab + "|" + lang5 + "|" + (data ? data.stale ? "snap" : "data:" + (data.rails || []).length : "null") + "|" + (homeFeedData.has(lang5) ? "feed" : "nofeed");
     if (sig !== dbgLastView) {
       dbgLastView = sig;
-      console.log("[dbg] view tab=" + tab + " lang=" + lang4 + " data=" + (data ? data.stale ? "SNAPSHOT" : "rails=" + (data.rails || []).length : "NULL(skeleton)") + " feedForLang=" + homeFeedData.has(lang4) + " movieFeedTab=" + !!feedTabFor("movies", lang4));
+      console.log("[dbg] view tab=" + tab + " lang=" + lang5 + " data=" + (data ? data.stale ? "SNAPSHOT" : "rails=" + (data.rails || []).length : "NULL(skeleton)") + " feedForLang=" + homeFeedData.has(lang5) + " movieFeedTab=" + !!feedTabFor("movies", lang5));
     }
   }
-  if (!data && !pickedNow && unitsFor(tab, lang4, capable).includes("hcheck") && !isDone("hcheck") && !(state.failed && state.failed.hcheck)) return tgDecorate(verifyingView({ device: ctx.device }), ctx);
-  const failed = unitsFor(tab, lang4, capable).some((u) => state.failed && state.failed[u]);
+  if (!data && !pickedNow && unitsFor(tab, lang5).includes("hcheck") && !isDone("hcheck") && !(state.failed && state.failed.hcheck)) return tgDecorate(verifyingView({ device: ctx.device }), ctx);
+  const failed = unitsFor(tab, lang5).some((u) => state.failed && state.failed[u]);
   return tgDecorate(browseView({
     tab,
     data,
-    recent: recentCards || [],
-    country: countryCards || [],
-    sports: sportsRows || [],
-    loading: pendingUnit(state, tab, capable) !== null,
+    loading: pendingUnit(state, tab) !== null,
     failed: !data && failed,
-    // Con una pestaña del feed a la vista (Inicio/Películas/Series), se re-baja cada 30 min por si el Action publicó uno nuevo.
-    refresh: tab !== "live" && homeFeedData.has(lang4),
+    // Con una pestaña del feed a la vista (Películas/Series), se re-baja cada 30 min por si el Action publicó uno nuevo.
+    refresh: tab !== "live" && homeFeedData.has(lang5),
     device: ctx.device,
     caps: ctx.caps,
     insets: ctx.insets
@@ -8901,16 +9057,17 @@ function withHomeCards(tree, t) {
   return withCards(tree, cards2.filter((x) => need.has(identity(x))));
 }
 function torneoScreen(c, data, state) {
-  const timer = pendingUnit(state, "home", true) !== null ? { every: { ms: POLL_MS, event: "tick" } } : { every: { ms: REFRESH_MS, event: "hrefresh" } };
+  const timer = pendingUnit(state, "home") !== null ? TICK : { every: { ms: REFRESH_MS, event: "hrefresh" } };
   const vctx = viewCtx(c);
   if (vctx.tv) return tgDecorate({ ...withHomeCards(VIEWS.torneoTv(vctx, data, state), data), ...timer }, c);
-  let shown = data, more = VIEWS.torneoMas(vctx, data, state);
+  const moreOf = (d) => [...d.filas ? filasPhone(d) : [], ...VIEWS.torneoMas(vctx, d, state), ...d.filas ? masPartidos(vctx.matches) : []];
+  let shown = data, more = moreOf(data);
   for (; ; ) {
     const tree = tgDecorate(withHomeCards({ type: "Scaffold", immersive: true, ...PLACES, ...timer, body: VIEWS.torneoPhone(vctx, shown, state, more) }, data), c);
     if (countNodes(tree) <= NODE_BUDGET2) return tree;
     if (shown === data) {
       shown = lighter(data);
-      more = VIEWS.torneoMas(vctx, shown, state);
+      more = moreOf(shown);
       continue;
     }
     if (!more.length) return tree;
@@ -8919,8 +9076,8 @@ function torneoScreen(c, data, state) {
 }
 var routeId = (route) => String(route && (route.params && route.params.id || route.args && route.args.id) || "");
 function othersOf(t, id) {
-  const list4 = [t.cartas, t.peleadores, allSagas()].find((l) => l.some((g) => String(g.id) === id)) || [];
-  return list4.map((g) => ({ ...g, title: g.title || g.name, titleEn: g.titleEn || g.title || g.name }));
+  const list5 = [t.cartas, t.peleadores, allSagas()].find((l) => l.some((g) => String(g.id) === id)) || [];
+  return list5.map((g) => ({ ...g, title: g.title || g.name, titleEn: g.titleEn || g.title || g.name }));
 }
 function caminoScreen(c, name, state) {
   const t = readTorneo();
@@ -8965,13 +9122,13 @@ async function screen2(ctx) {
     }
     if (name === "path" || name === "album") return caminoScreen({ ...c, state }, name, state);
     if (name === "servers") {
-      let list4;
+      let list5;
       try {
-        list4 = await serverList();
+        list5 = await serverList();
       } catch (_) {
-        list4 = { current: -1, items: [] };
+        list5 = { current: -1, items: [] };
       }
-      return VIEWS.servidoresView(viewCtx(c), list4, countsFor);
+      return VIEWS.servidoresView(viewCtx(c), list5, countsFor);
     }
     if (name === "settings") {
       let appVersion = "";
@@ -8985,6 +9142,15 @@ async function screen2(ctx) {
     const tree = mainView({ ...c, state });
     return state.pin ? withLast(tree, PIN_OFF) : tree;
   } catch (_) {
+    if (name === "main") {
+      try {
+        if (tabOf2(state, c.route) === "home" || !serverChosen()) {
+          mustRefetch = true;
+          return sinTitulos(c, true, LATER);
+        }
+      } catch (_2) {
+      }
+    }
     return { type: "Column", padding: 16, children: [{ type: "settings", key: "classicForm" }] };
   }
 }
@@ -9066,10 +9232,10 @@ function serverSheet(servers) {
   const body = rows2.length ? rows2 : [{ type: "Text", key: "srvEmpty", ...twin("liveEmpty", "text") }];
   return { ...twin("setPick", "title"), body };
 }
-async function loadOnlyCat(tab, lang4, id) {
-  const key = `${tab}:${lang4}:${id}`;
+async function loadOnlyCat(tab, lang5, id) {
+  const key = `${tab}:${lang5}:${id}`;
   if (onlyCat.has(key)) return;
-  const info2 = await loadRailsInfo(tab === "movies" ? "vod" : "series", 1, 60, { lang: lang4, only: id });
+  const info2 = await loadRailsInfo(tab === "movies" ? "vod" : "series", 1, 60, { lang: lang5, only: id });
   onlyCat.set(key, { rails: railCards(info2.rails.map((r) => ({ ...r, items: r.items.map(withFicha) }))) });
 }
 var MORE2 = [
@@ -9091,13 +9257,13 @@ var visit = (ev, name, params, what) => {
 var indexOf = ({ arg, value }) => Number(arg ?? value);
 var pickState = (name) => (ev) => indexOf(ev) >= 0 ? { state: { [name]: indexOf(ev) } } : null;
 var textState = (name) => ({ arg, value }) => ({ state: { [name]: String(arg ?? value) } });
-function serverName(lang4, i) {
+function serverName(lang5, i) {
   const s = serverNow(i);
   if (!s) return "";
-  const n = `${lang4 === "en" ? "server" : "servidor"} ${s.n}`;
+  const n = `${lang5 === "en" ? "server" : "servidor"} ${s.n}`;
   return s.label ? `${s.label}, ${n}` : n[0].toUpperCase() + n.slice(1);
 }
-var goneToast = (lang4) => ({ toast: { text: say("titleGone", lang4), role: "warning" } });
+var goneToast = (lang5) => ({ toast: { text: say("titleGone", lang5), role: "warning" } });
 var stopsOf3 = async (route) => {
   const key = serverKey();
   if (caminosKey !== key && await loadCaminos()) caminosKey = key;
@@ -9193,7 +9359,7 @@ var events = {
     clearPending();
     return { state: bump(ev.state) };
   },
-  async tMore({ arg, value, state, lang: lang4 }) {
+  async tMore({ arg, value, state, lang: lang5 }) {
     const name = String(arg ?? value);
     const more = MORE2.find(([re]) => re.test(name));
     if (!more) return null;
@@ -9213,19 +9379,20 @@ var events = {
     }
     setStored(TAB_KEY, tab);
     cacheKey = serverKey();
-    return { state: { tab, cat: id, failed: null, ...bump(state) }, ...wants.length && id === null ? { toast: { text: say("noCategory", lang4), role: "warning" } } : {} };
+    return { state: { tab, cat: id, failed: null, ...bump(state) }, ...wants.length && id === null ? { toast: { text: say("noCategory", lang5), role: "warning" } } : {} };
   },
-  async "srv.next"({ state, lang: lang4 }) {
+  async "srv.next"({ state, lang: lang5 }) {
     const r = await switchServer();
-    if (!r.changed) return { toast: { text: say("noOther", lang4), role: "warning" } };
+    if (!r.changed) return { toast: { text: say("noOther", lang5), role: "warning" } };
     resetCaches();
     cacheKey = serverKey();
-    return { route: { pop: true }, state: { ...TORNEO_STATE(), cat: null, ...bump(state), failed: null }, toast: { text: say("switched", lang4, { server: serverName(lang4) }), role: "success" } };
+    return { route: { pop: true }, state: { ...TORNEO_STATE(), cat: null, ...bump(state), failed: null }, toast: { text: say("switched", lang5, { server: serverName(lang5) }), role: "success" } };
   },
   async open(ev) {
     const { route, state } = ev;
     if (route && route.name && route.name !== "main") return null;
     newHomeSeed();
+    forgetTries();
     const answer = { state: { tab: tabOf2(state, route), lang: wantedLang(state), ...bump(state), failed: null } };
     const plain = serverChosen() && tgPlainHome(ev);
     const out = await tgOpen(answer, ev, { id: "vegeta-tv", allowWelcome: plain });
@@ -9235,12 +9402,12 @@ var events = {
   tgJoin(ev) {
     return tgHandle(ev);
   },
-  tab({ value, arg, state, device, caps }) {
+  tab({ value, arg, state }) {
     const tab = TAB_IDS.includes(value) ? value : TAB_IDS.includes(arg) ? arg : null;
     if (!tab) return null;
     setStored(TAB_KEY, tab);
     const failed = { ...state.failed || {} };
-    for (const u of unitsFor(tab, wantedLang(state), torneoCapable(device, caps))) delete failed[u];
+    for (const u of unitsFor(tab, wantedLang(state))) delete failed[u];
     return { state: { tab, ...bump(state), failed } };
   },
   lang({ value, state }) {
@@ -9248,10 +9415,11 @@ var events = {
     setStored(LANG_KEY, value);
     return { state: { lang: value, cat: null, ...bump(state), failed: null } };
   },
-  retry({ state, device, caps }) {
+  retry({ state }) {
     const tab = tabOf2(state);
-    const lang4 = wantedLang(state);
-    for (const u of unitsFor(tab, lang4, torneoCapable(device, caps))) {
+    const lang5 = wantedLang(state);
+    forgetTries();
+    for (const u of unitsFor(tab, lang5)) {
       const key = memoKey(u);
       if (memo2.has(key) && memo2.get(key).partial) memo2.delete(key);
     }
@@ -9262,30 +9430,29 @@ var events = {
     if (tab === "live" || tab === "home") return null;
     const id = typeof arg === "string" ? arg : typeof value === "string" ? value : "";
     if (id === "" || id === "all") return { state: { cat: null, ...bump(state) } };
-    const lang4 = wantedLang(state);
-    await loadOnlyCat(tab, lang4, id);
+    const lang5 = wantedLang(state);
+    await loadOnlyCat(tab, lang5, id);
     cacheKey = serverKey();
     return { state: { cat: id, ...bump(state) } };
   },
   async more({ state }) {
     const tab = tabOf2(state);
     if (tab === "live" || tab === "home") return null;
-    const lang4 = wantedLang(state);
-    const m = memo2.get(`${tab}:${lang4}`);
+    const lang5 = wantedLang(state);
+    const m = memo2.get(`${tab}:${lang5}`);
     if (!m || !m.hasMore) return null;
-    await loadVodTab(tab, lang4, { offset: m.next });
+    await loadVodTab(tab, lang5, { offset: m.next });
     cacheKey = serverKey();
     return { state: { ...bump(state) } };
   },
-  async tick({ state, device, caps }) {
+  async tick({ state }) {
     const tab = tabOf2(state);
-    const capable = torneoCapable(device, caps);
-    let unit = pendingUnit(state, tab, capable);
+    let unit = pendingUnit(state, tab);
     if (!unit) return null;
     const failed = { ...state.failed || {} };
     const t0 = Date.now();
     const until = serverChosen() ? 0 : t0 + FIRST_RUN_BUDGET_MS;
-    console.log("[dbg] tick start tab=" + tab + " wantedLang=" + wantedLang(state) + " storedLang=" + String(getStored(LANG_KEY)) + " unit=" + unit + " plan=[" + unitsFor(tab, wantedLang(state), capable).join(",") + "] feedLangs=[" + [...homeFeedData.keys()].join(",") + "] tried=[" + [...homeFeedTried].join(",") + "] server=" + serverKey() + " healthReady=" + healthReady());
+    console.log("[dbg] tick start tab=" + tab + " wantedLang=" + wantedLang(state) + " storedLang=" + String(getStored(LANG_KEY)) + " unit=" + unit + " plan=[" + unitsFor(tab, wantedLang(state)).join(",") + "] feedLangs=[" + [...homeFeedData.keys()].join(",") + "] tried=[" + [...homeFeedTried].join(",") + "] server=" + serverKey() + " healthReady=" + healthReady());
     for (; ; ) {
       const t1 = Date.now();
       try {
@@ -9294,7 +9461,7 @@ var events = {
         failed[unit] = true;
       }
       console.log("[dbg] unit " + unit + " tab=" + tab + " " + (Date.now() - t1) + "ms" + (failed[unit] ? " FAILED" : ""));
-      const next = pendingUnit({ ...state, failed }, tab, capable);
+      const next = pendingUnit({ ...state, failed }, tab);
       if (!next || next === unit) break;
       if (until) {
         if (!fitsFirstRun(next, until)) break;
@@ -9304,20 +9471,27 @@ var events = {
     cacheKey = serverKey();
     return { state: { ...bump(state), failed } };
   },
-  // Sesión larga: cada 30 min (browseView) vuelve a bajar el feed del Home por si el Action publicó uno nuevo. Nunca falla
-  // la vista: si no hay feed nuevo o el servidor cambió, se queda con lo que ya mostraba.
-  async hrefresh({ state, device, caps }) {
-    if (tabOf2(state) === "home" && torneoCapable(device, caps) && readTorneo()) return await refreshTorneo({ force: true }) ? { state: bump(state) } : null;
-    const lang4 = wantedLang(state);
-    if (!homeFeedData.has(lang4)) return null;
+  // Sesión larga: cada 30 min vuelve a pedir el archivo del Inicio (y el feed, si el Inicio sale de él) por si hay uno nuevo.
+  // Nunca falla la vista: sin nada nuevo se queda con lo que ya mostraba. Sin nada en pantalla, se intenta todo de nuevo.
+  async hrefresh({ state }) {
+    const lang5 = wantedLang(state);
+    if (tabOf2(state) === "home") {
+      if (!readTorneo() && !tabData("home", lang5, state)) {
+        forgetTries();
+        return { state: { ...bump(state), failed: null } };
+      }
+      if (await refreshTorneo({ force: true })) return { state: bump(state) };
+      if (readTorneo()) return null;
+    }
+    if (!homeFeedData.has(lang5)) return null;
     let feed = null;
     try {
-      feed = await fetchHomeFeed(serverKey(), lang4);
+      feed = await fetchHomeFeed(serverKey(), lang5);
     } catch (_) {
       feed = null;
     }
     if (!feed || !feed.rows.length) return null;
-    const key = feed.lang && isLang(feed.lang) ? feed.lang : lang4;
+    const key = feed.lang && isLang(feed.lang) ? feed.lang : lang5;
     const cur = homeFeedData.get(key);
     if (cur && cur.rows.length === feed.rows.length && JSON.stringify(cur.rows[0]) === JSON.stringify(feed.rows[0])) return null;
     homeFeedData.set(key, { slides: feed.slides || [], rows: feed.rows, langs: feed.langs || [], movies: feed.movies || null, series: feed.series || null });
@@ -9429,15 +9603,15 @@ var events = {
   async "srv.check"() {
     return { state: { srv: await serverStatus(), busy: false } };
   },
-  async "srv.switch"({ lang: lang4 }) {
+  async "srv.switch"({ lang: lang5 }) {
     const r = await switchServer();
     const srv = await serverStatus();
-    return { state: { srv, busy: false }, toast: { text: say(r.changed ? "switched" : "noOther", lang4, { server: serverName(lang4) }), role: r.changed ? "success" : "warning" } };
+    return { state: { srv, busy: false }, toast: { text: say(r.changed ? "switched" : "noOther", lang5, { server: serverName(lang5) }), role: r.changed ? "success" : "warning" } };
   },
-  async "srv.refresh"({ lang: lang4 }) {
+  async "srv.refresh"({ lang: lang5 }) {
     const r = await refreshServers();
     const srv = await serverStatus();
-    return { state: { srv, busy: false }, toast: { text: say(r.ok ? "refreshed" : "refreshFail", lang4, { n: r.total }), role: r.ok ? "success" : "error" } };
+    return { state: { srv, busy: false }, toast: { text: say(r.ok ? "refreshed" : "refreshFail", lang5, { n: r.total }), role: r.ok ? "success" : "error" } };
   },
   // Modal (sheet) del selector de servidor, abierto desde el botón del header.
   async openServers() {
@@ -9450,13 +9624,13 @@ var events = {
     return { state: { servers }, sheet: serverSheet(servers) };
   },
   // Elegido un servidor: fijar, recargar por debajo y re-dibujar el sheet con el ✓ en el elegido (NO cerrar el plugin).
-  async "srv.pick"({ arg, state, lang: lang4, route }) {
+  async "srv.pick"({ arg, state, lang: lang5, route }) {
     const r = await selectServer(arg);
     if (r.ok) {
       resetCaches();
       cacheKey = serverKey();
     }
-    const toast = { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang4, { server: serverName(lang4, r.ok ? r.index - 1 : arg) }), role: r.ok ? "success" : "error" };
+    const toast = { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang5, { server: serverName(lang5, r.ok ? r.index - 1 : arg) }), role: r.ok ? "success" : "error" };
     if (route && route.name === "servers") return r.ok ? { route: { pop: true }, state: { ...TORNEO_STATE(), cat: null, ...bump(state), failed: null }, toast } : { toast };
     let servers;
     try {
@@ -9468,14 +9642,14 @@ var events = {
   },
   // Elegido un servidor en el selector de la primera vez: lo fija, lo recuerda y manda al Home (que ya carga con ese servidor).
   // Si no respondió, se queda en el selector (con el aviso) para elegir otro.
-  async "srv.first"({ arg, state, lang: lang4 }) {
+  async "srv.first"({ arg, state, lang: lang5 }) {
     const r = await selectServer(arg);
     if (r.ok) {
       resetCaches();
       cacheKey = serverKey();
       markServerChosen();
     }
-    return { state: { ...bump(state), failed: null }, toast: { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang4, { server: serverName(lang4, r.ok ? r.index - 1 : arg) }), role: r.ok ? "success" : "error" } };
+    return { state: { ...bump(state), failed: null }, toast: { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang5, { server: serverName(lang5, r.ok ? r.index - 1 : arg) }), role: r.ok ? "success" : "error" } };
   },
   saved({ state }) {
     return { state: bump(state) };
@@ -9531,7 +9705,7 @@ async function section2(arg) {
     const kind = tab === "movies" ? "vod" : "series";
     const info2 = await loadRailsInfo(kind, RAILS_PER_TAB, RAIL_ITEMS, {});
     await enrichFeatured(kind, info2.rails.flatMap((r) => r.items).filter((i) => i.overview).slice(0, FEATURED), FEATURED);
-    rows2 = info2.rails.map(({ genre, lang: lang4, ...r }) => ({ ...r, items: r.items.map(withFicha) }));
+    rows2 = info2.rails.map(({ genre, lang: lang5, ...r }) => ({ ...r, items: r.items.map(withFicha) }));
   }
   const hero3 = heroOf(rows2);
   return { tabs: SECTION_TABS.map((t) => ({ id: t.id, label: english ? t.en : t.label })), tab, ...hero3 ? { hero: hero3 } : {}, rows: rows2 };
@@ -9540,16 +9714,16 @@ async function section2(arg) {
 // src/door.js
 var CATALOG_MAX = 40;
 var OVERVIEW_MAX = 300;
-var HTTPS3 = /^https:\/\//;
+var HTTPS4 = /^https:\/\//;
 function catalogItems(found2) {
   const out = [];
-  const list4 = Array.isArray(found2) ? found2 : found2 && Array.isArray(found2.items) ? found2.items : [];
-  for (const it of list4) {
+  const list5 = Array.isArray(found2) ? found2 : found2 && Array.isArray(found2.items) ? found2.items : [];
+  for (const it of list5) {
     if (out.length >= CATALOG_MAX) break;
     if (!it || typeof it.id !== "string" || !it.id || typeof it.ref !== "string" || !it.ref || typeof it.title !== "string" || !it.title) continue;
     const item = { id: it.id, ref: it.ref, title: it.title, kind: typeof it.kind === "string" && it.kind ? it.kind : "movie" };
-    if (typeof it.poster === "string" && HTTPS3.test(it.poster)) item.poster = it.poster;
-    if (typeof it.backdrop === "string" && HTTPS3.test(it.backdrop)) item.backdrop = it.backdrop;
+    if (typeof it.poster === "string" && HTTPS4.test(it.poster)) item.poster = it.poster;
+    if (typeof it.backdrop === "string" && HTTPS4.test(it.backdrop)) item.backdrop = it.backdrop;
     if (it.year !== void 0 && it.year !== null && String(it.year)) item.year = String(it.year);
     if (typeof it.overview === "string" && it.overview.trim()) item.overview = it.overview.trim().slice(0, OVERVIEW_MAX);
     const tmdb = it.ids && Number.isInteger(it.ids.tmdb) ? it.ids.tmdb : Number.isInteger(it.tmdb) ? it.tmdb : 0;

@@ -2,11 +2,11 @@
 
 Plugin de Kino: películas, series y TV en vivo en Vegeta TV. No pide usuario ni contraseña: las credenciales se obtienen solas desde el servicio, y el plugin cambia de servidor si uno falla.
 
-Requiere Kino 0.9.74 o posterior (usa `kino.catalog`). El Inicio nuevo pide pantalla completa (Kino 0.9.94 o posterior); ver un canal dentro del Inicio, Kino 0.9.95.
+Requiere Kino 0.9.94 o posterior. Ver un canal dentro del Inicio, Kino 0.9.95.
 
 - **Inicio "El torneo":** la portada con los estrenos para elegir, colecciones por tema, estudio, actor y saga, duelo del día, Top 10, anime, capítulos nuevos, un canal en vivo ahí mismo y los partidos de hoy. Todo sale de lo que **ese servidor** tiene: al cambiar de servidor se arma de nuevo. En el celular ofrece una vez poner Vegeta TV en la pantalla de inicio; después queda en el menú.
 - **Caminos y álbum:** cada colección abre un camino con sus películas en orden de estreno; al volver de ver una, el plugin pregunta si la terminaste. El avance se guarda por película (id de TMDB), así que no se pierde al cambiar de servidor, y la carta de un camino completo queda dorada en el álbum.
-- **Más pantallas:** Películas, Series y En vivo, buscador con historial, cambio de servidor y ajustes. En un Kino sin pantalla completa, o si un servidor aún no tiene su Inicio armado, se ve el anterior (slider y filas).
+- **Más pantallas:** Películas, Series y En vivo, buscador con historial, cambio de servidor y ajustes. El Inicio es siempre «El torneo»: si un servidor aún no tiene su archivo, se arma con las filas de su catálogo (sin duelo, peleadores, sagas ni anime); mientras carga se ve el diseño con bloques grises; sin red ni copia, una frase con «Reintentar». De cada servidor usado se guarda una copia, que no caduca: se queda hasta que llega otra más nueva.
 - **Búsqueda instantánea:** un índice de ≈ 46.000 títulos (películas y series) vive en el `kino.catalog` de Kino y se busca ahí, sin recorrer categorías en vivo. Si no está listo, o no hay resultados, se busca en vivo como siempre.
 - **Series:** ficha con temporadas y episodios.
 - **En vivo:** categorías, canales con logo y número, búsqueda de canales y guía de programación (cuando el servidor la publica).
