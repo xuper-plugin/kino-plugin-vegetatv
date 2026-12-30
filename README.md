@@ -48,6 +48,8 @@ El catálogo admite 100.000 títulos; si se pasara, el plugin se queda con lo qu
 
 ## Estado
 
+0.3.3: el Inicio es siempre "El torneo": al cargar, en un servidor sin datos (se arma con sus categorías), con una copia vieja o sin red (una frase y Reintentar). Se probó en un Redmi y en un emulador de Android TV.
+
 0.3.2: Inicio "El torneo", caminos y álbum, en celular y TV. La 0.3.0 se probó en un Redmi (Kino 1.1.2) y en Android TV (Kino 1.1.1) contra los servidores reales; lo nuevo de la 0.3.2, en un emulador de celular.
 
 ## Construir y probar

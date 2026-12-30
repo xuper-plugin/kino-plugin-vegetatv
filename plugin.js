@@ -1875,7 +1875,7 @@ var say = (key, lang5, vars) => {
 };
 
 // src/version.js
-var PLUGIN_VERSION = "0.3.2";
+var PLUGIN_VERSION = "0.3.3";
 
 // src/panels.js
 var PANELS_KEY = "panels:v1";
