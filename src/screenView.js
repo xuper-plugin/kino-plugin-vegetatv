@@ -117,7 +117,7 @@ const barButton = (key, icon, labelKey, onPressed) => ({ type: "IconButton", key
 export const REFRESH_MS = 30 * 60 * 1000; // en una sesión larga, el Home del feed se vuelve a bajar cada 30 min
 // Las pestañas Películas, Series y En vivo (el Inicio es «El torneo», src/ui/torneo*.js). `data`: { slides, rails } de la pestaña
 // o null. `loading`: algo falta por cargar (el temporizador solo corre entonces). `failed`: la pestaña no cargó.
-export function browseView({ tab, data, loading, failed, refresh = false, device = "phone", caps = [], insets }) {
+export function browseView({ tab, data, loading, failed, refresh = false, device = "phone", caps = [], insets, from = null }) {
   const tv = device === "tv";
   // A phone where Kino draws full screen (caps "immersive"): MegaVideo's frame, the hero edge to edge (src/phoneView.js).
   const pc = phoneCaps(caps, insets);
@@ -125,6 +125,8 @@ export function browseView({ tab, data, loading, failed, refresh = false, device
   // A TV with Kino's focusDetails: the focused title's backdrop, name and line, and rows of titleCards (src/tvView.js).
   const focusTv = tv && Array.isArray(caps) && caps.includes("focusDetails") && tab !== "live";
   const active = TAB_IDS.includes(tab) ? tab : TAB_IDS[0];
+  // Opened from the Home («Más secciones»): Back returns there instead of leaving the plugin.
+  const back = from && active !== "home" ? { onBack: "toHome" } : {};
   const body = [];
   const chips = data && data.langs && data.langs.length > 1 && active !== "live" ? langChips(data.langs, data.lang) : null;
   // Categorías: un icono en la barra (junto a buscar) abre una hoja con la lista; así no ocupa una franja de la página.
@@ -165,7 +167,10 @@ export function browseView({ tab, data, loading, failed, refresh = false, device
   } else if (failed) {
     body.push({ type: "MaterialBanner", key: "loadFailed", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "retry" } });
   } else {
-    body.push({ type: "Skeleton", key: "heroSkeleton", shape: "block", height: { compact: 200, expanded: 320 } }, railSkeleton(1), railSkeleton(2), railSkeleton(3));
+    const heroSkeleton = { type: "Skeleton", key: "heroSkeleton", shape: "block", height: { compact: 200, expanded: 320 } };
+    // On a TV something here takes the focus, or Kino gives it to «Cerrar» and it stays there when the titles arrive.
+    body.push(tv && active !== "live" ? { type: "Column", key: "loadingFocus", autofocus: true, onTap: { event: "tick" }, children: [heroSkeleton] } : heroSkeleton,
+      railSkeleton(1), railSkeleton(2), railSkeleton(3));
   }
   // On a focus TV with titles: the chips/category row and its sheet stay above; the rows go in the Stack, with the country's
   // channels, «Cargar más categorías» and the warning after them.
@@ -180,10 +185,11 @@ export function browseView({ tab, data, loading, failed, refresh = false, device
   const timer = loading ? { every: { ms: POLL_MS, event: "tick" } } : refresh ? { every: { ms: REFRESH_MS, event: "hrefresh" } } : {};
   if (fullPhone) {
     const heroNode = data && data.slides.length > 0 ? phoneHero(data.slides, data.rails || [], pc.insets) : null;
-    return phoneShell({ active, hero: heroNode, rows: [tabBar(active), ...body], insets: pc.insets, search: "openSearch", root: timer });
+    return phoneShell({ active, hero: heroNode, rows: [tabBar(active), ...body], insets: pc.insets, search: "openSearch", root: { ...timer, ...back } });
   }
   return {
     type: "Scaffold",
+    ...back,
     appBar: {
       type: "AppBar", divider: false, mergeWithKinoBar: true, dense: true,
       leading: barButton("close", "close", "close", { go: { close: true } }),

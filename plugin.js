@@ -5276,7 +5276,7 @@ var SCRIM_RIGHT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAEACAMAAAA
 var ART = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-vegetatv/main/assets/";
 var MORE_POSTER = ART + "more-poster.png";
 var MORE_BACKDROP = ART + "more-backdrop.png";
-var TV_INFO_H = 240;
+var TV_INFO_H = 160;
 var NAV_CLEAR = 24;
 var NODE_BUDGET = 520;
 var FILL = { top: 0, left: 0, right: 0, bottom: 0 };
@@ -5304,16 +5304,17 @@ var moreCard = (key, r) => ({
   onTap: { go: { browse: { ref: r.ref, title: r.title, titleEn: r.title } } },
   item: { id: key + "-more", ref: key + "-more", title: "Ver m\xE1s", kind: "movie", poster: MORE_POSTER, backdrop: MORE_BACKDROP }
 });
-function rowNode(key, heading2, items, focusOf, { size = "medium", more = null } = {}) {
+var focused = (n) => ({ ...n, onTap: { ui: [{ focus: n.key }], ...n.onTap } });
+function rowNode(key, heading2, items, focusOf, { size = "medium", more = null, keyOf: keyOf2 = (it) => key + "-" + slug(it.id) } = {}) {
   const seen = /* @__PURE__ */ new Set();
   const cards2 = items.filter((it) => it && it.id && it.ref && !seen.has(it.id) && seen.add(it.id));
   if (!cards2.length) return null;
   return { type: "Column", key, gap: 8, children: [
     { type: "Text", key: key + "-title", style: "h5", bold: true, ...heading2 },
     { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
-      ...cards2.map((it) => ({ type: "titleCard", key: key + "-" + slug(it.id), item: slim(it), size, focusData: focusOf(it) })),
+      ...cards2.map((it, j) => ({ type: "titleCard", key: keyOf2(it, j), item: slim(it), size, focusData: focusOf(it), onTap: { go: { title: { ref: it.ref, kind: it.kind, id: it.id } } } })),
       ...more ? [more] : []
-    ] }
+    ].map(focused) }
   ] };
 }
 function tvBody({ data, tail = [] }) {
@@ -5341,6 +5342,7 @@ function tvBody({ data, tail = [] }) {
       return rowNode(key, { text: r.title, textEn: r.title }, r.items, tvFocusData, { more: r.ref ? moreCard(key, r) : null });
     })
   ].filter(Boolean);
+  if (rows2[0]) rows2[0].children[1].children[0].autofocus = true;
   const build = (n2) => [...back, head, {
     type: "SingleChildScrollView",
     key: "tvRows",
@@ -5601,12 +5603,13 @@ var rail = (r, key, titleProps) => ({
 });
 var barButton = (key, icon, labelKey, onPressed) => ({ type: "IconButton", key, icon, ...twin(labelKey, "labelText"), ...twin(labelKey, "tooltip"), onPressed });
 var REFRESH_MS = 30 * 60 * 1e3;
-function browseView({ tab, data, loading, failed, refresh = false, device = "phone", caps = [], insets }) {
+function browseView({ tab, data, loading, failed, refresh = false, device = "phone", caps = [], insets, from = null }) {
   const tv = device === "tv";
   const pc = phoneCaps(caps, insets);
   const fullPhone = !tv && pc.immersive;
   const focusTv = tv && Array.isArray(caps) && caps.includes("focusDetails") && tab !== "live";
   const active = TAB_IDS.includes(tab) ? tab : TAB_IDS[0];
+  const back = from && active !== "home" ? { onBack: "toHome" } : {};
   const body = [];
   const chips2 = data && data.langs && data.langs.length > 1 && active !== "live" ? langChips(data.langs, data.lang) : null;
   const hasCats = !!(data && data.cats && data.cats.length > 1 && active !== "live");
@@ -5659,7 +5662,13 @@ function browseView({ tab, data, loading, failed, refresh = false, device = "pho
   } else if (failed) {
     body.push({ type: "MaterialBanner", key: "loadFailed", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "retry" } });
   } else {
-    body.push({ type: "Skeleton", key: "heroSkeleton", shape: "block", height: { compact: 200, expanded: 320 } }, railSkeleton(1), railSkeleton(2), railSkeleton(3));
+    const heroSkeleton = { type: "Skeleton", key: "heroSkeleton", shape: "block", height: { compact: 200, expanded: 320 } };
+    body.push(
+      tv && active !== "live" ? { type: "Column", key: "loadingFocus", autofocus: true, onTap: { event: "tick" }, children: [heroSkeleton] } : heroSkeleton,
+      railSkeleton(1),
+      railSkeleton(2),
+      railSkeleton(3)
+    );
   }
   let stack = null, top = [];
   if (focusTv && data) {
@@ -5672,10 +5681,11 @@ function browseView({ tab, data, loading, failed, refresh = false, device = "pho
   const timer = loading ? { every: { ms: POLL_MS, event: "tick" } } : refresh ? { every: { ms: REFRESH_MS, event: "hrefresh" } } : {};
   if (fullPhone) {
     const heroNode = data && data.slides.length > 0 ? phoneHero(data.slides, data.rails || [], pc.insets) : null;
-    return phoneShell({ active, hero: heroNode, rows: [tabBar(active), ...body], insets: pc.insets, search: "openSearch", root: timer });
+    return phoneShell({ active, hero: heroNode, rows: [tabBar(active), ...body], insets: pc.insets, search: "openSearch", root: { ...timer, ...back } });
   }
   return {
     type: "Scaffold",
+    ...back,
     appBar: {
       type: "AppBar",
       divider: false,
@@ -6855,14 +6865,10 @@ var masPartidos = (matches) => (matches || []).slice(3, 6).map((m) => ({
 }));
 var filasTv = (data, per = Infinity) => [...chips(data).map((c) => ({ ...c, padding: { x: 48 } })), ...data.filas.map((f, i) => {
   const key = "tvRail-fila-" + i;
-  const row3 = rowNode(key, { text: f.title, textEn: f.titleEn, padding: { start: 48 } }, (f.ref ? f.items.slice(0, per) : f.items).map(cardOf), tvFocusData, { more: f.ref ? moreCard(key, f) : null });
+  const row3 = rowNode(key, { text: f.title, textEn: f.titleEn, padding: { start: 48 } }, (f.ref ? f.items.slice(0, per) : f.items).map(cardOf), tvFocusData, { more: f.ref ? moreCard(key, f) : null, keyOf: (_, j) => key + "-" + j });
   if (!row3) return row3;
   const [title2, scroll2] = row3.children;
-  const cards2 = scroll2.children.map((n, j) => {
-    const more = n.key === key + "-more", k = more ? n.key : key + "-" + j;
-    return { ...n, key: k, onTap: { ui: [{ focus: k }], go: more ? n.onTap.go : { title: { ref: n.item.ref, kind: n.item.kind, id: n.item.id } } } };
-  });
-  return { ...row3, children: [title2, { ...scroll2, children: cards2, padding: { start: 48, end: 48 } }] };
+  return { ...row3, children: [title2, { ...scroll2, padding: { start: 48, end: 48 } }] };
 }).filter(Boolean)];
 var abre = (c) => c.ref ? { go: { browse: { ref: c.ref, title: c.title, titleEn: c.titleEn || c.title } } } : { event: "tPath", arg: String(c.id) };
 var verCategoria = (extra) => txt("Ver la categor\xEDa", "See the category", extra);
@@ -9055,7 +9061,8 @@ function mainView(ctx) {
     refresh: tab !== "live" && homeFeedData.has(lang5),
     device: ctx.device,
     caps: ctx.caps,
-    insets: ctx.insets
+    insets: ctx.insets,
+    from: state.from
   }), ctx);
 }
 function viewCtx(c) {
@@ -9430,8 +9437,7 @@ var events = {
       }
       if (id !== null) await loadOnlyCat(tab, content, id);
     }
-    setStored(TAB_KEY, tab);
-    return { state: { tab, cat: id, failed: null, ...bump(state) }, ...wants.length && id === null ? { toast: { text: say("noCategory", lang5), role: "warning" } } : {} };
+    return { state: { tab, cat: id, from: "tMore:" + name, ...cameFrom({ state }, "tMore:" + name), failed: null, ...bump(state) }, ...wants.length && id === null ? { toast: { text: say("noCategory", lang5), role: "warning" } } : {} };
   },
   async "srv.next"({ state, lang: lang5 }) {
     const r = await switchServer();
@@ -9461,7 +9467,11 @@ var events = {
     setStored(TAB_KEY, tab);
     const failed = { ...state.failed || {} };
     for (const u of unitsFor(tab, wantedLang(state))) delete failed[u];
-    return { state: { tab, ...bump(state), failed } };
+    return { state: { tab, from: null, ...bump(state), failed } };
+  },
+  // Back from a page «Más secciones» opened: the Home, with the focus on the pressed chip (another route may have overwritten it).
+  toHome({ state }) {
+    return { state: { tab: "home", cat: null, from: null, ...cameFrom({ state }, state.from), failed: null, ...bump(state) } };
   },
   lang({ value, state }) {
     if (!isLang(value)) return null;

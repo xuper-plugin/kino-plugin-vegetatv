@@ -28,17 +28,12 @@ export const masPartidos = (matches) => (matches || []).slice(3, 6).map((m) => (
 // Filas y tarjetas van por posición, no por categoría ni título (ver torneoTv.js: el foco no se pierde si la lista cambia).
 export const filasTv = (data, per = Infinity) => [...chips(data).map((c) => ({ ...c, padding: { x: 48 } })), ...data.filas.map((f, i) => {
   const key = "tvRail-fila-" + i;
-  const row = rowNode(key, { text: f.title, textEn: f.titleEn, padding: { start: 48 } }, (f.ref ? f.items.slice(0, per) : f.items).map(cardOf), tvFocusData, { more: f.ref ? moreCard(key, f) : null });
+  // Kino recuerda la key pulsada por el `focus` (rowNode) y al volver la enfoca: aquí la key es la posición.
+  const row = rowNode(key, { text: f.title, textEn: f.titleEn, padding: { start: 48 } }, (f.ref ? f.items.slice(0, per) : f.items).map(cardOf), tvFocusData, { more: f.ref ? moreCard(key, f) : null, keyOf: (_, j) => key + "-" + j });
   if (!row) return row;
   const [title, scroll] = row.children;
-  // Kino recuerda la key pulsada por el `focus` y al volver la enfoca; el `go` de una tarjeta es el que Kino usaría solo (el
-  // título que está en pantalla), así abre al instante.
-  const cards = scroll.children.map((n, j) => {
-    const more = n.key === key + "-more", k = more ? n.key : key + "-" + j;
-    return { ...n, key: k, onTap: { ui: [{ focus: k }], go: more ? n.onTap.go : { title: { ref: n.item.ref, kind: n.item.kind, id: n.item.id } } } };
-  });
   // Las tarjetas empiezan donde su título, con el mismo margen al final.
-  return { ...row, children: [title, { ...scroll, children: cards, padding: { start: 48, end: 48 } }] };
+  return { ...row, children: [title, { ...scroll, padding: { start: 48, end: 48 } }] };
 }).filter(Boolean)];
 
 /** Lo que una carta abre: la página de su categoría si la carta es de una categoría, si no su camino. */

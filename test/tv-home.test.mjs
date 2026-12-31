@@ -44,3 +44,46 @@ test("phone + immersive: full screen like MegaVideo (hero 480 edge to edge, floa
   const old = view({ device: "phone", caps: [] });
   assert.ok(old.appBar && !old.immersive && all(old, (n) => n.type === "heroCard").length === 1);
 });
+
+const { TV_INFO_H, tvBody } = await import("../src/tvView.js");
+const { checkScreenTree } = await import("../sdk/screen.mjs");
+const { countNodes } = await import("../src/ui/scene.js");
+const tvCaps = { device: "tv", caps: ["focusDetails"] };
+const valid = (t) => {
+  const r = checkScreenTree(JSON.parse(JSON.stringify(t)), "es", undefined, { apiVersion: 35 });
+  assert.deepEqual(r.dropped, []);
+  assert.ok(countNodes(t) < 600, String(countNodes(t)));
+};
+
+test("TV: every card carries its own focus key and a go; the first card of the first row is the only autofocus", () => {
+  for (const d of [data, { ...data, slides: [] }]) {
+    const stack = tvBody({ data: d });
+    const cards = all(stack, (n) => n.type === "titleCard");
+    assert.ok(cards.some((c) => c.key.endsWith("-more")));
+    for (const c of cards) {
+      assert.equal(c.onTap.ui[0].focus, c.key);
+      if (c.key.endsWith("-more")) assert.ok(c.onTap.go.browse.ref);
+      else assert.deepEqual(c.onTap.go, { title: { ref: c.item.ref, kind: c.item.kind, id: c.item.id } });
+    }
+    assert.deepEqual(all(stack, (n) => n.autofocus).map((n) => n.key), [cards[0].key]);
+  }
+  valid(view(tvCaps));
+});
+
+test("TV loading: one focusable box, with autofocus; the phone's loading page has none", () => {
+  const load = (o) => view({ data: null, loading: true, ...o });
+  const tv = load(tvCaps);
+  const stops = all(tv.body, (n) => n.onTap);
+  assert.equal(stops.length, 1);
+  assert.equal(stops[0].autofocus, true);
+  assert.deepEqual(stops[0].onTap, { event: "tick" });
+  valid(tv);
+  for (const o of [{ device: "phone", caps: [] }, { device: "phone", caps: ["immersive"] }]) {
+    assert.equal(all(load(o), (n) => n.autofocus || (n.type === "Column" && n.onTap && n.key !== "menuPill")).length, 0, JSON.stringify(o));
+  }
+  assert.equal(all(view({ device: "tv", caps: ["focusDetails"], data: null, failed: true }), (n) => n.key === "loadingFocus").length, 0);
+});
+
+test("TV: the head leaves room for a whole row on a 540 dp screen", () => {
+  assert.ok(404 - TV_INFO_H >= 236);
+});

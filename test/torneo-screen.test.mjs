@@ -554,3 +554,27 @@ test("seguir viendo: dos películas con el mismo nombre son dos si TMDB lo dice;
   await w.load();
   assert.deepEqual(w.seen.torneoPhone[0].recent.map((c) => c.id), ["vod-1", "vod-2", "vod-4"]);
 });
+
+test("Atrás en una sección abierta desde el Inicio vuelve al Inicio (celular y TV)", async () => {
+  for (const dev of [PHONE, TVDEV, { device: "phone", caps: [], lang: "es" }]) {
+    const w = await world();
+    await w.load(dev);
+    const stored = w.store.get("browseTab");
+    await w.ev("tMore", { arg: "Netflix" }, dev);
+    assert.equal(w.store.get("browseTab"), stored, "la pestaña guardada no cambia");
+    const page = await w.view(dev);
+    assert.equal(page.onBack, "toHome");
+    assert.deepEqual(checkScreenTree(JSON.parse(JSON.stringify(page)), "es", undefined, { apiVersion: 35 }).dropped, []);
+    assert.ok(countNodes(page) < 600);
+    await w.ev("vcat", { arg: "all" }, dev);
+    assert.equal((await w.view(dev)).onBack, "toHome", "elegir categoría lo conserva");
+    await w.ev("openSearch", {}, dev); // otra ruta abierta desde la sección pisa back.main
+    const home = await w.ev("toHome", {}, dev);
+    assert.deepEqual([home.state.tab, home.state.cat, home.state.from, home.state.back.main], ["home", null, null, "tMore:Netflix"]);
+    await w.ev("tMore", { arg: "Netflix" }, dev);
+    await w.ev("tab", { arg: "movies" }, dev);
+    assert.equal((await w.view(dev)).onBack, undefined);
+    await w.ev("tab", { arg: "series" }, dev);
+    assert.equal((await w.view(dev)).onBack, undefined);
+  }
+});

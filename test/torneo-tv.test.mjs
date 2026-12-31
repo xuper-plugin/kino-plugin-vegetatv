@@ -143,3 +143,8 @@ test("al volver, el foco va a lo que abrió el camino, el álbum o los servidore
   }
   assert.equal(start("tPath:no-esta")[0].go.title.id, full.estrenos[0].id);
 });
+
+test("volviendo de «Más secciones», el autofocus queda en la ficha pulsada", () => {
+  const t = torneoTv(ctx, full, { back: { main: "tMore:Netflix" } });
+  assert.deepEqual(all(t, (n) => n.autofocus).map((n) => n.key), ["tv-more-0"]);
+});

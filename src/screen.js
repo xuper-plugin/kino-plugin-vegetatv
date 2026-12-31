@@ -687,7 +687,7 @@ function mainView(ctx) {
     tab, data, loading: pendingUnit(state, tab) !== null, failed: !data && failed,
     // Con una pestaña del feed a la vista (Películas/Series), se re-baja cada 30 min por si el Action publicó uno nuevo.
     refresh: tab !== "live" && homeFeedData.has(lang),
-    device: ctx.device, caps: ctx.caps, insets: ctx.insets,
+    device: ctx.device, caps: ctx.caps, insets: ctx.insets, from: state.from,
   }), ctx);
 }
 
@@ -1042,8 +1042,8 @@ const events = {
       for (const re of wants) { const c = cats.find((x) => re.test(x.title)); if (c) { id = c.id; break; } }
       if (id !== null) await loadOnlyCat(tab, content, id);
     }
-    setStored(TAB_KEY, tab);
-    return { state: { tab, cat: id, failed: null, ...bump(state) }, ...(wants.length && id === null ? { toast: { text: say("noCategory", lang), role: "warning" } } : {}) };
+    // Not stored: a visit from the Home is not the person choosing a tab. `from` is what Back returns to.
+    return { state: { tab, cat: id, from: "tMore:" + name, ...cameFrom({ state }, "tMore:" + name), failed: null, ...bump(state) }, ...(wants.length && id === null ? { toast: { text: say("noCategory", lang), role: "warning" } } : {}) };
   },
   async "srv.next"({ state, lang }) {
     const r = await cat.switchServer();
@@ -1074,8 +1074,10 @@ const events = {
     setStored(TAB_KEY, tab);
     const failed = { ...(state.failed || {}) };
     for (const u of unitsFor(tab, wantedLang(state))) delete failed[u];
-    return { state: { tab, ...bump(state), failed } };
+    return { state: { tab, from: null, ...bump(state), failed } };
   },
+  // Back from a page «Más secciones» opened: the Home, with the focus on the pressed chip (another route may have overwritten it).
+  toHome({ state }) { return { state: { tab: "home", cat: null, from: null, ...cameFrom({ state }, state.from), failed: null, ...bump(state) } }; },
   lang({ value, state }) {
     if (!isLang(value)) return null;
     setStored(LANG_KEY, value);

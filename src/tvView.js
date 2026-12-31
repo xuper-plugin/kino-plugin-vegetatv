@@ -9,7 +9,8 @@ import { twin } from "./i18n.js";
 
 const ART = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-vegetatv/main/assets/";
 const MORE_POSTER = ART + "more-poster.png", MORE_BACKDROP = ART + "more-backdrop.png";
-export const TV_INFO_H = 240; // dp: the block top left (the title and its line)
+// 24 (NAV_CLEAR) + name 50 + gap 8 + two caption lines 40 = 122 fits; the 404 dp under the bar and chips leave the rows 244 (a row needs 236).
+export const TV_INFO_H = 160; // dp: the block top left (the title and its line)
 const NAV_CLEAR = 24; // dp: under the app bar
 const NODE_BUDGET = 520; // Kino drops a tree past 600 nodes (the app bar and the sheets take the rest): the last rows go first
 const FILL = { top: 0, left: 0, right: 0, bottom: 0 };
@@ -43,16 +44,19 @@ const slideItem = (s) => ({ id: s.id, ref: s.ref, kind: s.kind, title: s.title, 
 export const moreCard = (key, r) => ({ type: "titleCard", key: key + "-more", size: "medium", onTap: { go: { browse: { ref: r.ref, title: r.title, titleEn: r.title } } },
   item: { id: key + "-more", ref: key + "-more", title: "Ver más", kind: "movie", poster: MORE_POSTER, backdrop: MORE_BACKDROP } });
 
-export function rowNode(key, heading, items, focusOf, { size = "medium", more = null } = {}) {
+// Every card records its own key as the focus before its go: coming back from what it opened, the remote is on it.
+const focused = (n) => ({ ...n, onTap: { ui: [{ focus: n.key }], ...n.onTap } });
+
+export function rowNode(key, heading, items, focusOf, { size = "medium", more = null, keyOf = (it) => key + "-" + slug(it.id) } = {}) {
   const seen = new Set();
   const cards = items.filter((it) => it && it.id && it.ref && !seen.has(it.id) && seen.add(it.id)); // one card per title: unique keys
   if (!cards.length) return null;
   return { type: "Column", key, gap: 8, children: [
     { type: "Text", key: key + "-title", style: "h5", bold: true, ...heading },
     { type: "SingleChildScrollView", key: key + "-row", direction: "horizontal", gap: 12, children: [
-      ...cards.map((it) => ({ type: "titleCard", key: key + "-" + slug(it.id), item: slim(it), size, focusData: focusOf(it) })),
+      ...cards.map((it, j) => ({ type: "titleCard", key: keyOf(it, j), item: slim(it), size, focusData: focusOf(it), onTap: { go: { title: { ref: it.ref, kind: it.kind, id: it.id } } } })),
       ...(more ? [more] : []),
-    ] },
+    ].map(focused) },
   ] };
 }
 
@@ -82,6 +86,7 @@ export function tvBody({ data, tail = [] }) {
     slides.length ? rowNode("tvRail-hero", twin("featured"), slides.map(slideItem), tvFocusData, { size: "large" }) : null,
     ...rails.map((r) => { const key = "tvRail-" + slug(r.id); return rowNode(key, { text: r.title, textEn: r.title }, r.items, tvFocusData, { more: r.ref ? moreCard(key, r) : null }); }),
   ].filter(Boolean);
+  if (rows[0]) rows[0].children[1].children[0].autofocus = true; // the page opens on a title, not on the bar's «Cerrar»
   const build = (n) => [...back, head, { type: "SingleChildScrollView", key: "tvRows", gap: 24, padding: { top: 0, bottom: 24, start: 48, end: 16 },
     positioned: { top: TV_INFO_H, left: 0, right: 0, bottom: 0 }, children: [...rows.slice(0, n), ...tail] }];
   let n = rows.length, out = build(n);
