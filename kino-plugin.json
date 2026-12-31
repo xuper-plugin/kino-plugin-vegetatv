@@ -84,10 +84,6 @@
       "insecureHttp": true
     },
     {
-      "host": "rpbjgudz.megavip.cc",
-      "insecureHttp": true
-    },
-    {
       "host": "cord-cutter.net",
       "insecureHttp": true
     },
@@ -97,6 +93,18 @@
     },
     {
       "host": "xstr.cyou",
+      "insecureHttp": true
+    },
+    {
+      "host": "mascottemaxplay.giize.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "princegeant.ovh",
+      "insecureHttp": true
+    },
+    {
+      "host": "play.pelusa.online",
       "insecureHttp": true
     }
   ],
