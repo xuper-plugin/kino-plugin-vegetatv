@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 globalThis.kino = { lang: "es", config: {}, storage: { get: () => null, set: () => {} } };
-const { browseView } = await import("../src/screenView.js");
+const { browseView, verifyingView } = await import("../src/screenView.js");
 const all = (n, p, o = []) => { if (Array.isArray(n)) { n.forEach((x) => all(x, p, o)); return o; } if (!n || typeof n !== "object") return o; if (p(n)) o.push(n); Object.values(n).forEach((v) => v && typeof v === "object" && all(v, p, o)); return o; };
 const card = (i, r) => ({ id: `m${r}-${i}`, ref: `vod:${r}-${i}`, title: "T" + i, kind: "movie", poster: "https://img.test/p.jpg", ...(i % 2 ? { backdrop: "https://img.test/b.jpg" } : {}), year: "2024" });
 const data = { slides: [{ id: "s1", ref: "vod:s1", kind: "movie", title: "Uno", image: "https://img.test/s.jpg", text: "x" }],
@@ -45,7 +45,7 @@ test("phone + immersive: full screen like MegaVideo (hero 480 edge to edge, floa
   assert.ok(old.appBar && !old.immersive && all(old, (n) => n.type === "heroCard").length === 1);
 });
 
-const { TV_INFO_H, tvBody } = await import("../src/tvView.js");
+const { TV_INFO_H, ROWS_GAP, tvBody } = await import("../src/tvView.js");
 const { checkScreenTree } = await import("../sdk/screen.mjs");
 const { countNodes } = await import("../src/ui/scene.js");
 const tvCaps = { device: "tv", caps: ["focusDetails"] };
@@ -73,11 +73,13 @@ test("TV: every card carries its own focus key and a go; the first card of the f
 test("TV loading: one focusable box, with autofocus; the phone's loading page has none", () => {
   const load = (o) => view({ data: null, loading: true, ...o });
   const tv = load(tvCaps);
-  const stops = all(tv.body, (n) => n.onTap);
-  assert.equal(stops.length, 1);
-  assert.equal(stops[0].autofocus, true);
-  assert.deepEqual(stops[0].onTap, { event: "tick" });
-  valid(tv);
+  // the page of the servers' check comes before it, with the same key: the focus stays where it was
+  for (const page of [verifyingView({ device: "tv" }), tv]) {
+    const stops = all(page.body, (n) => n.onTap);
+    assert.deepEqual(stops.map((n) => [n.key, n.autofocus, n.onTap]), [["loadingFocus", true, { event: "tick" }]]);
+    valid(page);
+  }
+  assert.equal(all(verifyingView({ device: "phone" }).body, (n) => n.onTap).length, 0);
   for (const o of [{ device: "phone", caps: [] }, { device: "phone", caps: ["immersive"] }]) {
     assert.equal(all(load(o), (n) => n.autofocus || (n.type === "Column" && n.onTap && n.key !== "menuPill")).length, 0, JSON.stringify(o));
   }
@@ -85,5 +87,5 @@ test("TV loading: one focusable box, with autofocus; the phone's loading page ha
 });
 
 test("TV: the head leaves room for a whole row on a 540 dp screen", () => {
-  assert.ok(404 - TV_INFO_H >= 236);
+  assert.ok(380 - TV_INFO_H - 24 >= ROWS_GAP + 26 + 32 + 126); // one press goes down one row (Kino's rule, see TV_INFO_H)
 });

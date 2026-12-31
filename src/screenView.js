@@ -114,6 +114,9 @@ const rail = (r, key, titleProps) => ({
 
 const barButton = (key, icon, labelKey, onPressed) => ({ type: "IconButton", key, icon, ...twin(labelKey, "labelText"), ...twin(labelKey, "tooltip"), onPressed });
 
+// While a TV page loads something of it takes the focus, or Kino gives it to «Cerrar» and it stays there when the titles arrive.
+const waitBox = (children, extra) => ({ type: "Column", key: "loadingFocus", autofocus: true, onTap: { event: "tick" }, ...extra, children });
+
 export const REFRESH_MS = 30 * 60 * 1000; // en una sesión larga, el Home del feed se vuelve a bajar cada 30 min
 // Las pestañas Películas, Series y En vivo (el Inicio es «El torneo», src/ui/torneo*.js). `data`: { slides, rails } de la pestaña
 // o null. `loading`: algo falta por cargar (el temporizador solo corre entonces). `failed`: la pestaña no cargó.
@@ -168,8 +171,7 @@ export function browseView({ tab, data, loading, failed, refresh = false, device
     body.push({ type: "MaterialBanner", key: "loadFailed", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "retry" } });
   } else {
     const heroSkeleton = { type: "Skeleton", key: "heroSkeleton", shape: "block", height: { compact: 200, expanded: 320 } };
-    // On a TV something here takes the focus, or Kino gives it to «Cerrar» and it stays there when the titles arrive.
-    body.push(tv && active !== "live" ? { type: "Column", key: "loadingFocus", autofocus: true, onTap: { event: "tick" }, children: [heroSkeleton] } : heroSkeleton,
+    body.push(tv && active !== "live" ? waitBox([heroSkeleton]) : heroSkeleton,
       railSkeleton(1), railSkeleton(2), railSkeleton(3));
   }
   // On a focus TV with titles: the chips/category row and its sheet stay above; the rows go in the Stack, with the country's
@@ -349,6 +351,7 @@ export function settingsView({ srv, busy, pluginVersion, appVersion, device }) {
 
 // Pantalla previa al Home mientras se verifican los servidores (health check). El tick dispara el chequeo.
 export function verifyingView({ device } = {}) {
+  const wait = [{ type: "CircularProgressIndicator", key: "verifySpin" }, { type: "Text", ...twin("verifying", "text"), textAlign: "center", color: "muted" }];
   return {
     type: "Scaffold",
     appBar: {
@@ -356,10 +359,7 @@ export function verifyingView({ device } = {}) {
       leading: barButton("close", "close", "close", { go: { close: true } }),
       title: title(),
     },
-    body: { type: "Column", key: "verifying", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: [
-      { type: "CircularProgressIndicator", key: "verifySpin" },
-      { type: "Text", ...twin("verifying", "text"), textAlign: "center", color: "muted" },
-    ] },
+    body: { type: "Column", key: "verifying", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: device === "tv" ? [waitBox(wait, { crossAxisAlignment: "center", gap: 16, padding: 16 })] : wait },
     every: { ms: POLL_MS, event: "tick" },
   };
 }

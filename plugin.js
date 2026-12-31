@@ -5276,7 +5276,8 @@ var SCRIM_RIGHT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAEACAMAAAA
 var ART = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-vegetatv/main/assets/";
 var MORE_POSTER = ART + "more-poster.png";
 var MORE_BACKDROP = ART + "more-backdrop.png";
-var TV_INFO_H = 160;
+var TV_INFO_H = 140;
+var ROWS_GAP = 16;
 var NAV_CLEAR = 24;
 var NODE_BUDGET = 520;
 var FILL = { top: 0, left: 0, right: 0, bottom: 0 };
@@ -5346,7 +5347,7 @@ function tvBody({ data, tail = [] }) {
   const build = (n2) => [...back, head, {
     type: "SingleChildScrollView",
     key: "tvRows",
-    gap: 24,
+    gap: ROWS_GAP,
     padding: { top: 0, bottom: 24, start: 48, end: 16 },
     positioned: { top: TV_INFO_H, left: 0, right: 0, bottom: 0 },
     children: [...rows2.slice(0, n2), ...tail]
@@ -5602,6 +5603,7 @@ var rail = (r, key, titleProps) => ({
   size: "medium"
 });
 var barButton = (key, icon, labelKey, onPressed) => ({ type: "IconButton", key, icon, ...twin(labelKey, "labelText"), ...twin(labelKey, "tooltip"), onPressed });
+var waitBox = (children, extra) => ({ type: "Column", key: "loadingFocus", autofocus: true, onTap: { event: "tick" }, ...extra, children });
 var REFRESH_MS = 30 * 60 * 1e3;
 function browseView({ tab, data, loading, failed, refresh = false, device = "phone", caps = [], insets, from = null }) {
   const tv = device === "tv";
@@ -5664,7 +5666,7 @@ function browseView({ tab, data, loading, failed, refresh = false, device = "pho
   } else {
     const heroSkeleton = { type: "Skeleton", key: "heroSkeleton", shape: "block", height: { compact: 200, expanded: 320 } };
     body.push(
-      tv && active !== "live" ? { type: "Column", key: "loadingFocus", autofocus: true, onTap: { event: "tick" }, children: [heroSkeleton] } : heroSkeleton,
+      tv && active !== "live" ? waitBox([heroSkeleton]) : heroSkeleton,
       railSkeleton(1),
       railSkeleton(2),
       railSkeleton(3)
@@ -5844,6 +5846,7 @@ function settingsView({ srv, busy, pluginVersion, appVersion, device }) {
   };
 }
 function verifyingView({ device } = {}) {
+  const wait = [{ type: "CircularProgressIndicator", key: "verifySpin" }, { type: "Text", ...twin("verifying", "text"), textAlign: "center", color: "muted" }];
   return {
     type: "Scaffold",
     appBar: {
@@ -5854,10 +5857,7 @@ function verifyingView({ device } = {}) {
       leading: barButton("close", "close", "close", { go: { close: true } }),
       title: title()
     },
-    body: { type: "Column", key: "verifying", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: [
-      { type: "CircularProgressIndicator", key: "verifySpin" },
-      { type: "Text", ...twin("verifying", "text"), textAlign: "center", color: "muted" }
-    ] },
+    body: { type: "Column", key: "verifying", flex: 1, mainAxisAlignment: "center", crossAxisAlignment: "center", gap: 16, padding: { compact: 24, expanded: 48 }, children: device === "tv" ? [waitBox(wait, { crossAxisAlignment: "center", gap: 16, padding: 16 })] : wait },
     every: { ms: POLL_MS, event: "tick" }
   };
 }

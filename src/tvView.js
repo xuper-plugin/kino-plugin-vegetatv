@@ -9,8 +9,9 @@ import { twin } from "./i18n.js";
 
 const ART = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-vegetatv/main/assets/";
 const MORE_POSTER = ART + "more-poster.png", MORE_BACKDROP = ART + "more-backdrop.png";
-// 24 (NAV_CLEAR) + name 50 + gap 8 + two caption lines 40 = 122 fits; the 404 dp under the bar and chips leave the rows 244 (a row needs 236).
-export const TV_INFO_H = 160; // dp: the block top left (the title and its line)
+// 24 (NAV_CLEAR) + name 50 + gap 8 + two caption lines 40 = 122 fits. A 540 dp TV leaves the rows 380 - 140 = 240, and Kino goes down a row
+// with one press only when the next one fits: ROWS_GAP 16 + the name 26, the heading 32 and a medium card 126 = 200, plus its margin of 24.
+export const TV_INFO_H = 140, ROWS_GAP = 16; // dp: the block top left (the title and its line), and between rows
 const NAV_CLEAR = 24; // dp: under the app bar
 const NODE_BUDGET = 520; // Kino drops a tree past 600 nodes (the app bar and the sheets take the rest): the last rows go first
 const FILL = { top: 0, left: 0, right: 0, bottom: 0 };
@@ -87,7 +88,7 @@ export function tvBody({ data, tail = [] }) {
     ...rails.map((r) => { const key = "tvRail-" + slug(r.id); return rowNode(key, { text: r.title, textEn: r.title }, r.items, tvFocusData, { more: r.ref ? moreCard(key, r) : null }); }),
   ].filter(Boolean);
   if (rows[0]) rows[0].children[1].children[0].autofocus = true; // the page opens on a title, not on the bar's «Cerrar»
-  const build = (n) => [...back, head, { type: "SingleChildScrollView", key: "tvRows", gap: 24, padding: { top: 0, bottom: 24, start: 48, end: 16 },
+  const build = (n) => [...back, head, { type: "SingleChildScrollView", key: "tvRows", gap: ROWS_GAP, padding: { top: 0, bottom: 24, start: 48, end: 16 },
     positioned: { top: TV_INFO_H, left: 0, right: 0, bottom: 0 }, children: [...rows.slice(0, n), ...tail] }];
   let n = rows.length, out = build(n);
   while (n > 1 && count(out) > NODE_BUDGET) out = build(--n);
