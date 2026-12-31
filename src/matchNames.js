@@ -166,18 +166,25 @@ export function readMatch({ home, away, league, date }) {
     teams, common: new Set(teams[1].flat().filter((w) => ours.has(w))),
     // Casi ningún nombre habla de estos equipos: se descartan por las tres primeras letras antes de leerlos despacio.
     hint: new RegExp("\\b(?:" + [...new Set(teams.flat(2).map((w) => w.slice(0, 3)))].join("|") + ")"),
-    league: leagueTest(league), kind: kindOf(plain([league, home, away].join(" | "))), when: Date.parse(date),
+    league: leagueTest(league), known: LEAGUES.some(([re]) => re.test(clear(league))), kind: kindOf(plain([league, home, away].join(" | "))), when: Date.parse(date),
   };
 }
 
 const EVENTS = /\b(?:eventos?|events?|evenements?|partidos?|match(?:es)?|agenda|futbol|football|soccer|listings?|live only)\b/;
+const ON_DEMAND = /\b(?:od|on demand|24 7|series|movies?|cinema|cine|peliculas)\b/;
 const PLATFORMS = /\b(?:ppv|espn play|dazn|disney|prime video|paramount|peacock|fanatiz|viaplay|stan|optus|shahid)\b|\bespn ?\+/;
 
-/** Dónde mirar, lo más probable primero. 0: nombra la liga; 1: habla de partidos o de varias ligas; 2: plataformas con un canal por partido; 3: otra de deportes; null: ahí no. */
+/**
+ * Dónde mirar, lo más probable primero. 0: nombra la liga; 1: habla de partidos o de varias ligas; 2: plataformas con un canal por
+ * partido; 3: otra de deportes; 4: la de otra liga (un amistoso o una copa sí puede estar ahí: esos no la dejan para el final);
+ * null: ahí no.
+ */
 export function categoryTier({ title, genre }, who) {
   const raw = plain(title), s = clear(title), kind = kindOf(raw);
-  if (OTHER_SPORT.test(s) || OVER.test(raw) || (kind && kind !== who.kind) || (who.league(s) && !who.league(s.replace(SECOND, " ")))) return null;
-  return who.league(s) ? 0 : EVENTS.test(s) || mixed(s) ? 1 : PLATFORMS.test(raw) ? 2 : genre === "deportes" ? 3 : null;
+  if (OTHER_SPORT.test(s) || OTHER_SPORT.test(raw) || OVER.test(raw) || (kind && kind !== who.kind)) return null; // `s` lee «f1» como «fi»
+  if (who.league(s)) return who.league(s.replace(SECOND, " ")) ? 0 : null;
+  const tier = EVENTS.test(s) || mixed(s) ? 1 : PLATFORMS.test(raw) && !ON_DEMAND.test(s) ? 2 : genre === "deportes" ? 3 : null;
+  return tier !== null && who.known && !mixed(s) && LEAGUES.some((l) => speaksOf(l, s)) ? 4 : tier;
 }
 
 const CLOCK = /\b\d{1,2}[:.]\d\d(?::\d\d)?\s*(?:am|pm|hs?)?\b/g;

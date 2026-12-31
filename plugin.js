@@ -2460,16 +2460,20 @@ function readMatch({ home: home3, away, league, date }) {
     // Casi ningún nombre habla de estos equipos: se descartan por las tres primeras letras antes de leerlos despacio.
     hint: new RegExp("\\b(?:" + [...new Set(teams.flat(2).map((w) => w.slice(0, 3)))].join("|") + ")"),
     league: leagueTest(league),
+    known: LEAGUES.some(([re]) => re.test(clear(league))),
     kind: kindOf(plain([league, home3, away].join(" | "))),
     when: Date.parse(date)
   };
 }
 var EVENTS = /\b(?:eventos?|events?|evenements?|partidos?|match(?:es)?|agenda|futbol|football|soccer|listings?|live only)\b/;
+var ON_DEMAND = /\b(?:od|on demand|24 7|series|movies?|cinema|cine|peliculas)\b/;
 var PLATFORMS2 = /\b(?:ppv|espn play|dazn|disney|prime video|paramount|peacock|fanatiz|viaplay|stan|optus|shahid)\b|\bespn ?\+/;
 function categoryTier({ title: title2, genre }, who) {
   const raw = plain(title2), s = clear(title2), kind = kindOf(raw);
-  if (OTHER_SPORT.test(s) || OVER.test(raw) || kind && kind !== who.kind || who.league(s) && !who.league(s.replace(SECOND, " "))) return null;
-  return who.league(s) ? 0 : EVENTS.test(s) || mixed(s) ? 1 : PLATFORMS2.test(raw) ? 2 : genre === "deportes" ? 3 : null;
+  if (OTHER_SPORT.test(s) || OTHER_SPORT.test(raw) || OVER.test(raw) || kind && kind !== who.kind) return null;
+  if (who.league(s)) return who.league(s.replace(SECOND, " ")) ? 0 : null;
+  const tier = EVENTS.test(s) || mixed(s) ? 1 : PLATFORMS2.test(raw) && !ON_DEMAND.test(s) ? 2 : genre === "deportes" ? 3 : null;
+  return tier !== null && who.known && !mixed(s) && LEAGUES.some((l) => speaksOf(l, s)) ? 4 : tier;
 }
 var CLOCK = /\b\d{1,2}[:.]\d\d(?::\d\d)?\s*(?:am|pm|hs?)?\b/g;
 var FIELD = /[^a-z0-9\s.&+()$€@#!*_–—-]+/;

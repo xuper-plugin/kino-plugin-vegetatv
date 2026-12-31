@@ -108,10 +108,13 @@ test("dónde mirar: la liga, los partidos, las plataformas y el resto de deporte
   const tier = (title, genre = "deportes") => categoryTier({ title, genre }, who);
   assert.deepEqual(["Premier League", "Uk Epl+ PPV", "Eventos del Dia", "Évènements Sports", "PPV DAZN France", "Argentina Deportes"].map((t) => tier(t)), [0, 0, 1, 1, 2, 3]);
   assert.deepEqual([tier("US Soccer", ""), tier("US USA ESPN+", ""), tier("SERIE A / BUNDESLIGA/ PREMIER / LIGUE 1 ⚽", ""), tier("Bundesliga", "")], [1, 2, 1, null], "el género no siempre viene");
-  for (const t of ["PPV UFC PPV", "Zona · NBA", "Liga Endesa", "UK Soccer Replay", "Futbol Femenino"]) assert.equal(tier(t), null, t);
+  for (const t of ["PPV UFC PPV", "Zona · NBA", "Liga Endesa", "F1 TV", "UK Soccer Replay", "Futbol Femenino"]) assert.equal(tier(t), null, t);
+  for (const t of ["USA┃ OD PEACOCK", "24/7 | PRIME VIDEO MOVIES", "AR Shahid Cinema"]) assert.equal(tier(t, ""), null, t + ": de esa plataforma, pero no partidos");
   assert.equal(tier("Cine Premium", "peliculas"), null);
   const liga = readMatch({ home: "Real Betis", away: "Getafe", league: "Spanish LALIGA", date: DATE });
   assert.deepEqual(["LA LIGA", "LALIGA 1 / LALIGA 2", "LALIGA 2"].map((title) => categoryTier({ title, genre: "deportes" }, liga)), [0, 0, null], "la segunda división no");
+  const cup = readMatch({ home: "Querétaro", away: "Necaxa", league: "Club Friendly", date: DATE });
+  assert.deepEqual([tier("MX LIGA MX"), categoryTier({ title: "MX LIGA MX", genre: "deportes" }, cup)], [4, 3], "la de otra liga, al final; para un amistoso puede ser esa");
 });
 
 // ---- la búsqueda ----
