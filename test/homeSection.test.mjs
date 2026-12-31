@@ -1,4 +1,4 @@
-// «Hoy en vivo», la sección del Inicio del celular, y a dónde lleva tocar un partido: la ruta `live` ya buscada.
+// «Hoy en vivo», la sección del Inicio del celular. A dónde lleva tocar un partido está en partido.test.mjs.
 // Los partidos son una respuesta real del servicio (fixtures/partidos.json), con el reloj puesto en ese día.
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
@@ -26,16 +26,35 @@ const all = (n, ok, out = []) => {
 const cards = (answer) => answer.root.children[0].children;
 const texts = (n) => all(n, (x) => x.type === "Text").map((x) => x.text);
 
-test("en vivo primero y después por jugar; cada tarjeta dice la liga, quién juega y cuándo, sin marcador ni minuto", async () => {
+test("cada tarjeta dice el día, la liga, quién juega y cuándo; en vivo, desde qué hora, sin marcador ni minuto", async () => {
   kinoWith(service(vs("Fulham"), LIVE));
-  const [live, next, ...rest] = cards(await homeSection());
-  assert.deepEqual(texts(live), ["English Premier League", "F", "EN VIVO", "A", "Fulham", "Arsenal"]);
-  assert.deepEqual(texts(next), ["Taca de Portugal", "F", "06:00", "E", "Felgueiras 1932", "Estrela"]);
-  assert.ok(rest.length > 5);
-  for (const c of [next, ...rest]) assert.equal(texts(c).filter((t) => /^\d\d:\d\d$/.test(t)).length, 1, texts(c).join("|"));
+  const [live, next] = cards(await homeSection());
+  assert.deepEqual(texts(live), ["jue 31 dic · English Premier League", "F", "EN VIVO", "desde las 8:00\u00a0a.\u00a0m.", "A", "Fulham vs Arsenal"]);
+  assert.deepEqual(texts(next), ["jue 31 dic · A-League Men", "C", "3:00", "a.\u00a0m.", "M", "Central Coast Mariners FC vs Melbourne City FC"]);
+  assert.deepEqual(all(live, (x) => x.type === "Text").map((x) => x.textEn), ["Thu Dec 31 · English Premier League", "F", "LIVE", "since 8:00\u00a0AM", "A", "Fulham vs Arsenal"]);
   assert.deepEqual(all(live, (x) => x.type === "Image").map((x) => [x.url, x.alt, x.altEn]),
     [["https://img.example/370.png", "Escudo de Fulham", "Fulham crest"], ["https://img.example/359.png", "Escudo de Arsenal", "Arsenal crest"]]);
-  assert.equal(all(live, (x) => x.text === "EN VIVO")[0].textEn, "LIVE");
+});
+
+test("a la una es «la una», y uno en vivo sin fecha no inventa ninguna", async () => {
+  const started = (date) => service(vs("Fulham"), { ...LIVE, fixture: { ...LIVE.fixture, date } });
+  kinoWith(started("2026-12-31T18:05Z"));
+  assert.ok(texts(cards(await homeSection())[0]).includes("desde la 1:05\u00a0p.\u00a0m."));
+  kinoWith(started(""));
+  assert.deepEqual(texts(cards(await homeSection())[0]), ["English Premier League", "F", "EN VIVO", "A", "Fulham vs Arsenal"]);
+});
+
+test("se escogen los diez de las ligas más seguidas y se muestran por hora, lo que está en vivo primero", async () => {
+  const body = service((x) => ["Fulham", "Manchester United"].includes(x.teams.home.name), LIVE);
+  body.response.find(vs("Manchester United")).fixture = { ...LIVE.fixture, date: "2026-12-31T12:00Z" };
+  body.response.find(vs("León")).league = { name: "Liga MX" }; // a las 3 de la tarde, pero de las que se siguen
+  kinoWith(body);
+  const shown = cards(await homeSection()).map((c) => texts(c).at(-1));
+  assert.deepEqual(shown.slice(0, 2), ["Manchester United vs Sunderland", "Fulham vs Arsenal"]);
+  const hours = cards(await homeSection()).slice(2).map((c) => Date.parse(all(c, (x) => x.match)[0].match.date));
+  assert.deepEqual(hours, [...hours].sort((a, b) => a - b));
+  assert.ok(shown.includes("León vs Tapatío"));
+  assert.ok(!shown.includes("Auckland FC vs Adelaide United FC"), "el que sobra es de una liga que se sigue menos");
 });
 
 test("sin partidos hoy no hay sección", async () => {
@@ -63,7 +82,7 @@ test("sin escudo, o con uno que no es https, sale la inicial en un círculo", as
   body.response.find(vs("León")).teams.home.logo = "http://img.example/228.png";
   kinoWith(body);
   const shown = cards(await homeSection());
-  const crests = (home) => all(shown.find((c) => texts(c).includes(home)), (x) => x.type === "Image");
+  const crests = (home) => all(shown.find((c) => texts(c).at(-1).startsWith(home)), (x) => x.type === "Image");
   const [none, real] = crests("Felgueiras 1932");
   assert.deepEqual([none.url, none.radius, texts(none)], [undefined, "full", ["F"]]);
   assert.deepEqual([real.url, real.radius, texts(real)], ["https://img.example/21610.png", undefined, ["E"]], "la inicial queda por si el escudo no carga");
@@ -92,8 +111,9 @@ test("sirve 15 minutos con uno en vivo o a menos de una hora; si no, 60", async 
 test("tocar un partido abre la ruta live con ese partido, sin llamar al plugin", async () => {
   kinoWith(service(vs("Fulham"), LIVE));
   const { root } = await homeSection();
-  assert.deepEqual(all(root, (x) => x.onTap).map((x) => x.onTap)[0], { go: { screen: { route: "live", args: { match: { home: "Fulham", away: "Arsenal", league: "English Premier League", date: LIVE.fixture.date } } } } });
-  assert.equal(all(root, (x) => x.onTap).length, 10);
+  const taps = all(root, (x) => x.onTap).map((x) => x.onTap);
+  assert.equal(taps.length, 10);
+  assert.deepEqual(taps[0], { go: { screen: { route: "live", args: { match: { home: "Fulham", away: "Arsenal", league: "English Premier League", date: LIVE.fixture.date } } } } });
   assert.deepEqual(all(root, (x) => x.event || x.onPressed), []);
 });
 
