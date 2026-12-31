@@ -48,6 +48,8 @@ El catálogo admite 100.000 títulos; si se pasara, el plugin se queda con lo qu
 
 ## Estado
 
+0.3.5: en la TV, Películas y Series: al volver de un título el control queda en su tarjeta, la tarjeta elegida se ve entera y cada pulsación baja una fila; lo que se abre desde «Más secciones» vuelve al Inicio con Atrás. Se probó en un emulador de Android TV.
+
 0.3.4: en la TV el control se queda en su sitio cuando cambia la lista y vuelve a la tarjeta que se abrió; en un servidor sin datos la portada ya no cambia sola mientras carga; al pasar a otro servidor no quedan títulos del anterior.
 
 0.3.3: el Inicio es siempre "El torneo": al cargar, en un servidor sin datos (se arma con sus categorías), con una copia vieja o sin red (una frase y Reintentar). Se probó en un Redmi y en un emulador de Android TV.
