@@ -216,6 +216,8 @@ function syncServer() {
 }
 
 const langOf = (ev) => (ev && ev.lang === "en" ? "en" : "es");
+// Lo buscado en la ruta live: lo del estado ("" si la persona lo borró) o, sin tocar nada, lo que trae la ruta (src/homeSection.js).
+const liveQuery = (state, route) => { const q = state.lq ?? (route && route.args && route.args.lq); return typeof q === "string" ? q : ""; };
 const getStored = (k) => { try { return kino.storage.get(k) || null; } catch (_) { return null; } };
 const setStored = (k, v) => { put(k, v); };
 const storedTab = () => { const t = getStored(TAB_KEY); return TAB_IDS.includes(t) ? t : null; };
@@ -795,7 +797,7 @@ export async function screen(ctx) {
     }
     if (name === "live") {
       const cur = typeof state.lcat === "string" ? state.lcat : liveCats && liveCats[0] ? liveCats[0].id : null;
-      const lq = typeof state.lq === "string" ? state.lq : "";
+      const lq = liveQuery(state, c.route);
       const failed = state.lfail === true;
       if (lq !== "") {
         const done = liveFound && liveFound.q === lq;
@@ -1201,9 +1203,10 @@ const events = {
     found = null;
     return { state: { sstate: "loading" } };
   },
-  back() { return { route: { pop: true }, state: { sq: null, sstate: null } }; },
-  async ltick({ state }) {
-    const lq = typeof state.lq === "string" ? state.lq : "";
+  // Solo la primera ruta trae `args`: desde ahí no hay a cuál volver y se cierra.
+  back({ route }) { return route && route.args ? { close: true } : { route: { pop: true }, state: { sq: null, sstate: null } }; },
+  async ltick({ state, route }) {
+    const lq = liveQuery(state, route);
     if (lq !== "") {
       if (!(liveFound && liveFound.q === lq)) {
         let out;
@@ -1233,7 +1236,7 @@ const events = {
   lsearch({ value }) {
     const raw = typeof value === "string" ? value : value && typeof value.lq === "string" ? value.lq : "";
     const q = raw.trim().slice(0, 100);
-    return { state: { lq: q === "" ? null : q } };
+    return { state: { lq: q } };
   },
   lcat({ value }) { return typeof value === "string" && value !== "" ? { state: { lcat: value, lfail: null } } : null; },
   lretry() { liveFound = null; return { state: { lfail: null } }; },

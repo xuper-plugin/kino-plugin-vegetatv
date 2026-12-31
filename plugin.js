@@ -8633,6 +8633,10 @@ function syncServer() {
   }
 }
 var langOf = (ev) => ev && ev.lang === "en" ? "en" : "es";
+var liveQuery = (state, route) => {
+  const q = state.lq ?? (route && route.args && route.args.lq);
+  return typeof q === "string" ? q : "";
+};
 var getStored = (k) => {
   try {
     return kino.storage.get(k) || null;
@@ -9174,7 +9178,7 @@ async function screen2(ctx) {
     }
     if (name === "live") {
       const cur = typeof state.lcat === "string" ? state.lcat : liveCats2 && liveCats2[0] ? liveCats2[0].id : null;
-      const lq = typeof state.lq === "string" ? state.lq : "";
+      const lq = liveQuery(state, c.route);
       const failed = state.lfail === true;
       if (lq !== "") {
         const done = liveFound && liveFound.q === lq;
@@ -9609,11 +9613,12 @@ var events = {
     found = null;
     return { state: { sstate: "loading" } };
   },
-  back() {
-    return { route: { pop: true }, state: { sq: null, sstate: null } };
+  // Solo la primera ruta trae `args`: desde ahí no hay a cuál volver y se cierra.
+  back({ route }) {
+    return route && route.args ? { close: true } : { route: { pop: true }, state: { sq: null, sstate: null } };
   },
-  async ltick({ state }) {
-    const lq = typeof state.lq === "string" ? state.lq : "";
+  async ltick({ state, route }) {
+    const lq = liveQuery(state, route);
     if (lq !== "") {
       if (!(liveFound && liveFound.q === lq)) {
         let out;
@@ -9655,7 +9660,7 @@ var events = {
   lsearch({ value }) {
     const raw = typeof value === "string" ? value : value && typeof value.lq === "string" ? value.lq : "";
     const q = raw.trim().slice(0, 100);
-    return { state: { lq: q === "" ? null : q } };
+    return { state: { lq: q } };
   },
   lcat({ value }) {
     return typeof value === "string" && value !== "" ? { state: { lcat: value, lfail: null } } : null;
