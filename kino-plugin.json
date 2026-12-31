@@ -36,10 +36,6 @@
       "insecureHttp": true
     },
     {
-      "host": "mativis.ddns.net",
-      "insecureHttp": true
-    },
-    {
       "host": "ru7cqsdwg.warstarlive.com",
       "insecureHttp": true
     },
@@ -80,10 +76,6 @@
       "insecureHttp": true
     },
     {
-      "host": "cord-cutter.net",
-      "insecureHttp": true
-    },
-    {
       "host": "xstr.cyou",
       "insecureHttp": true
     },
@@ -101,6 +93,10 @@
     },
     {
       "host": "bangplays.xyz",
+      "insecureHttp": true
+    },
+    {
+      "host": "kingipwatch.fit",
       "insecureHttp": true
     }
   ],
