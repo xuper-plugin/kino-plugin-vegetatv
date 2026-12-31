@@ -19,6 +19,12 @@ test("live first, today's next after, finished out; cached 10 min", async () => 
   assert.equal(k.requests.length, 1);
 });
 
+test("a match of today in a state this plugin does not know (the kickoff, a delay) stays, as one still to start", async () => {
+  world({ response: [item(1, "DELAYED", null), item(2, "CANC", null), item(3, "AET", 120)] });
+  const { fetchMatches, isLive } = await fresh("football.js");
+  assert.deepEqual((await fetchMatches()).map((m) => [m.id, isLive(m)]), [["1", false]]);
+});
+
 test("most important first: live, then league, then time", async () => {
   const at = (id, league, hour, elapsed = null) => {
     const m = item(id, elapsed === null ? "NS" : "1H", elapsed, league);

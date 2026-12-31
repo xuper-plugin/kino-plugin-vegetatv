@@ -1,4 +1,4 @@
-// Today's football matches (live first, then not started) from the service's proxy, for the Home's row.
+// Today's football matches (live first, then not started; finished and cancelled ones out) from the service's proxy, for the Home's row.
 import { put, get } from "./store.js";
 
 const URL_MATCHES = "http://vegetatvoficial.duckdns.org/football_api_proxy.php?mode=matches";
@@ -39,8 +39,8 @@ export async function fetchMatches({ maxAge } = {}) {
         home: team(t.home), away: team(t.away), gh: num(g.home), ga: num(g.away),
       };
       if (!m.id || !m.home.name || !m.away.name || DONE.has(m.short)) continue;
-      // Scores and states change: only what is on now or still to start today.
-      if (isLive(m) || (m.short === "NS" && new Date(m.date).toDateString() === today)) matches.push(m);
+      // On now, or today's: whatever its state is called (at the kickoff, or when it is delayed, the service gives another one).
+      if (isLive(m) || new Date(m.date).toDateString() === today) matches.push(m);
     }
     matches.sort((a, b) => isLive(b) - isLive(a) || rank(a) - rank(b) || (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
     put(KEY, JSON.stringify({ at: Date.now(), matches }));

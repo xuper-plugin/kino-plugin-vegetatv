@@ -6,7 +6,7 @@ import { ART, art } from "./torneoArt.js";
 import { LOGO_DATA } from "../logo.js";
 import { imgUrl } from "../torneo.js";
 import { progressOf } from "../vistas.js";
-import { goMatch } from "../football.js";
+import { goMatch, isLive } from "../football.js";
 import { SOLID } from "./camino.js";
 import { MORE } from "./torneoMas.js"; // las nueve del celular; `tMore` recibe el nombre en español
 import { filasTv, abre } from "./torneoFilas.js";
@@ -288,7 +288,7 @@ function matchCard(m) {
   const key = "tv-match-" + String(m.id).replace(/[^A-Za-z0-9_-]/g, "_");
   const name = [`${m.home.name} y ${m.away.name}`, `${m.home.name} vs ${m.away.name}`];
   const at = Date.parse(m.date);
-  const live = m.elapsed !== null || m.short !== "NS";
+  const live = isLive(m);
   const over = live || !(at > 0)
     ? txt(`En vivo ${m.gh ?? 0} - ${m.ga ?? 0}`, `Live ${m.gh ?? 0} - ${m.ga ?? 0}`, { key: key + "-w", style: "label", bold: true, color: "primary", maxLines: 1, positioned: { left: 12, top: 12 } })
     : { type: "Text", key: key + "-w", style: "label", bold: true, color: "primary", maxLines: 1, time: at, timeFormat: "clock", positioned: { left: 12, top: 12 } };

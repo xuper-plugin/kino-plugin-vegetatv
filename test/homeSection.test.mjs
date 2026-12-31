@@ -104,6 +104,9 @@ test("sirve 15 minutos con uno en vivo o a menos de una hora; si no, 60", async 
   const only = (home) => ({ response: service().response.filter(vs(home)) });
   assert.equal(await ttl(only("León"), at(13, 30)), 60, "a hora y media");
   assert.equal(await ttl(only("León"), at(14, 10)), 15, "a cincuenta minutos");
+  const late = structuredClone(only("León"));
+  late.response[0].fixture.status.short = "DELAYED";
+  assert.equal(await ttl(late, at(15, 5)), 15, "pasada su hora y sin empezar");
   const live = { ...only("Fulham").response[0], ...LIVE, fixture: { ...LIVE.fixture, date: "" } };
   assert.equal(await ttl({ response: [...only("León").response, live] }, at(9)), 15, "uno en vivo, aunque venga sin fecha");
 });
