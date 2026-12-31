@@ -72,10 +72,6 @@
       "insecureHttp": true
     },
     {
-      "host": "www.cualquieranombre.xyz",
-      "insecureHttp": true
-    },
-    {
       "host": "cloudtvserviceplatinum.site",
       "insecureHttp": true
     },
@@ -85,10 +81,6 @@
     },
     {
       "host": "cord-cutter.net",
-      "insecureHttp": true
-    },
-    {
-      "host": "roomytv.xyz",
       "insecureHttp": true
     },
     {
@@ -105,6 +97,10 @@
     },
     {
       "host": "play.pelusa.online",
+      "insecureHttp": true
+    },
+    {
+      "host": "bangplays.xyz",
       "insecureHttp": true
     }
   ],
