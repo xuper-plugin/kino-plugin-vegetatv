@@ -88,7 +88,11 @@
       "insecureHttp": true
     },
     {
-      "host": "play.pelusa.online",
+      "host": "magnum-ott.net",
+      "insecureHttp": true
+    },
+    {
+      "host": "bangplays.xyz",
       "insecureHttp": true
     }
   ],
@@ -118,7 +122,16 @@
   ],
   "color": "#5F00D0",
   "icon": "icon.png",
-  "screenshots": ["previews/1.jpg", "previews/2.jpg", "previews/3.jpg", "previews/4.jpg", "previews/5.jpg", "previews/6.jpg", "previews/7.jpg", "previews/8.jpg"],
+  "screenshots": [
+    "previews/1.jpg",
+    "previews/2.jpg",
+    "previews/3.jpg",
+    "previews/4.jpg",
+    "previews/5.jpg",
+    "previews/6.jpg",
+    "previews/7.jpg",
+    "previews/8.jpg"
+  ],
   "theme": {
     "accent": "#FFC92E",
     "onAccent": "#000000",
