@@ -2282,6 +2282,51 @@ function matchCategory(tok, list5) {
   return best;
 }
 
+// src/matchNames.js
+var set = (s) => new Set(s.split(" "));
+var MONTHS = [
+  "jan(?:uary)?|ene(?:ro)?",
+  "feb(?:ruary|rero)?",
+  "mar(?:ch|zo)?",
+  "apr(?:il)?|abr(?:il)?",
+  "mayo?",
+  "june?|junio",
+  "july?|julio",
+  "aug(?:ust)?|ago(?:sto)?",
+  "sept?(?:ember|iembre)?",
+  "oct(?:ober|ubre)?",
+  "nov(?:ember|iembre)?",
+  "dec(?:ember)?|dic(?:iembre)?"
+];
+var AFFIX = set("fc cf sc ac as afc cfc cd ud sd ca cs cp rc rcd ssc ss us sv vfb vfl tsg fk sk if ff bk club deportivo deportiva deportes futbol futebol football de del la las el los al y and of the e do da dos di");
+var NOISE2 = new RegExp("^(?:" + [
+  "\\d+(?:am|pm|hs?|hrs?|p|fps)?",
+  "am|pm|hs?|hrs?|utc|gmt|es?t|pt|cet",
+  ...MONTHS,
+  "(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?",
+  "lun(?:es)?|mar(?:tes)?|mie(?:rcoles)?|jue(?:ves)?|vie(?:rnes)?|sab(?:ado)?|dom(?:ingo)?",
+  "[fuq]?hd[rtv]*|fullhd|sd|hq|lq|low|[48]k|hevc|h26[45]|raw|vip|backup|op\\d*|opc\\d*|opcion|feed|alt",
+  "vs?|x|live|vivo|en|directo|hoy|today|ppv|tv|canal|channel|ch|eventos?|events?|partidos?|match(?:es)?|games?|time|jornada|fecha|ronda|round|match(?:week|day)|final|full|epl\\d*|soccer",
+  "espn\\d*|dazn\\d*|sky|sports?|fox|tnt\\d*|bein|movistar|m|disney|prime|plus|premium",
+  "uefa|conmebol|liga|laliga|ligue|league|lega|serie|premier|bundesliga|champions?|libertadores|sudamericana|copa|cup|coupe|championship|spfl|mls",
+  "uk|usa|gb|eng|es|esp|mx|lat|latam|nl|fr|it",
+  "english|spanish|italian|german|french|portugal|spain|england|inglesa|espanola",
+  "wom[ae]ns?|fem|femen\\w*|femin\\w*|ladies|frauen|wsl|nwsl|uwcl|youth|juvenil(?:es)?|u\\d\\d|sub\\d*"
+  // solo llegan aquí si el partido también lo es (kindOf)
+].join("|") + ")$");
+var SHARED = set("real atletico athletic inter internacional sporting sport united city town county rovers wanderers albion union racing nacional independiente america central universidad universitario estudiantes gimnasia olimpia olympique santa santo san saint st manchester madrid milan sheffield bristol dundee borussia bayer eintracht red bull star new york los angeles dynamo dinamo lokomotiv spartak cska paris rio sao buenos aires ciudad cali cordoba guadalajara mexico argentina brasil brazil chile colombia peru ecuador uruguay paraguay bolivia venezuela panama honduras guatemala salvador espana spain francia france italia italy alemania germany inglaterra england portugal canada australia japon japan marruecos morocco turquia turkey egipto egypt");
+var FILIAL = set("b c ii iii castilla atletic promesas");
+var MONTH = "(" + MONTHS.join("|") + ")";
+var monthOf = (s) => MONTHS.findIndex((m) => new RegExp("^(?:" + m + ")$").test(s));
+var DATES = [
+  [/\b20\d\d-(\d\d)-(\d\d)\b/, (a, b) => [[b, a - 1]]],
+  [/\b(\d\d)-(\d\d)-20\d\d\b/, (a, b) => [[a, b - 1]]],
+  [new RegExp("\\b(\\d{1,2})\\.?\\s+(?:de\\s+)?" + MONTH + "\\b"), (a, b) => [[a, monthOf(b)]]],
+  [new RegExp("\\b" + MONTH + "\\.?\\s+(\\d{1,2})\\b"), (a, b) => [[b, monthOf(a)]]],
+  [/\b(\d{1,2})\/(\d{1,2})\b/, (a, b) => [[a, b - 1], [b, a - 1]]]
+];
+var NEAR = 42 * 60 * 60 * 1e3;
+
 // src/liveFailover.js
 var CHAIN_GAP_MS = 45e3;
 var STICKY_MS = 6e5;
@@ -3177,10 +3222,10 @@ function parseServers(text3) {
   return out.sort((a, b) => (b.url.startsWith("https://") ? 1 : 0) - (a.url.startsWith("https://") ? 1 : 0));
 }
 async function fetchServerList(opts) {
-  const t = opts && opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {};
+  const t = () => opts && opts.until ? { timeoutMs: Math.max(1, opts.until - Date.now()) } : opts && opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {};
   let code = readVersionCode();
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await kino.fetch(BOOTSTRAP_URL + "?v=" + Date.now(), { headers: { ...vegetaHeaders(code), "Accept": "application/json" }, ...t });
+    const r = await kino.fetch(BOOTSTRAP_URL + "?v=" + Date.now(), { headers: { ...vegetaHeaders(code), "Accept": "application/json" }, ...t() });
     let data = null;
     try {
       data = r.json();
@@ -3198,7 +3243,7 @@ async function fetchServerList(opts) {
     let list5 = [];
     if (typeof data.servers_text === "string" && data.servers_text.trim()) list5 = parseServers(data.servers_text);
     if (!list5.length && typeof data.servers_url === "string" && data.servers_url.trim()) {
-      const r2 = await kino.fetch(data.servers_url, { headers: { ...vegetaHeaders(code), "Accept": "text/plain" }, ...t });
+      const r2 = await kino.fetch(data.servers_url, { headers: { ...vegetaHeaders(code), "Accept": "text/plain" }, ...t() });
       if (r2.ok) list5 = parseServers(r2.text());
     }
     if (!list5.length) {
@@ -3410,7 +3455,7 @@ async function api(action3, extra = {}, opts = {}) {
   const until = opts.until || 0;
   let last = "";
   for (let pass = 0; pass < (until ? 1 : 2); pass++) {
-    const st = await loadServers(pass === 1, pass === 0 ? STALE_OK : void 0);
+    const st = await loadServers(pass === 1, pass === 0 ? { ...STALE_OK, until } : void 0);
     if (pass === 0 && !until) await backHome();
     const st2 = readSrvs();
     if (st2 && pass === 0) {
@@ -7406,7 +7451,7 @@ function catchSection(ctx, data, state = {}) {
   ]))];
 }
 var DAYS = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["mi\xE9rcoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["s\xE1bado", "Saturday"]];
-var MONTHS = [["enero", "January"], ["febrero", "February"], ["marzo", "March"], ["abril", "April"], ["mayo", "May"], ["junio", "June"], ["julio", "July"], ["agosto", "August"], ["septiembre", "September"], ["octubre", "October"], ["noviembre", "November"], ["diciembre", "December"]];
+var MONTHS2 = [["enero", "January"], ["febrero", "February"], ["marzo", "March"], ["abril", "April"], ["mayo", "May"], ["junio", "June"], ["julio", "July"], ["agosto", "August"], ["septiembre", "September"], ["octubre", "October"], ["noviembre", "November"], ["diciembre", "December"]];
 var midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 function arrives(c) {
   const ep = /E(\d+)/.exec(c.ep || "");
@@ -7415,7 +7460,7 @@ function arrives(c) {
   const days = Math.round((midnight(next) - midnight(new Date(Date.now()))) / 864e5);
   if (days < 0) return null;
   const n = Number(ep[1]) + 1;
-  const [es, en] = days === 0 ? ["hoy", "today"] : days <= 6 ? DAYS[next.getDay()].map((d, i) => i ? d : "el " + d) : [`el ${next.getDate()} de ${MONTHS[next.getMonth()][0]}`, `${MONTHS[next.getMonth()][1]} ${next.getDate()}`];
+  const [es, en] = days === 0 ? ["hoy", "today"] : days <= 6 ? DAYS[next.getDay()].map((d, i) => i ? d : "el " + d) : [`el ${next.getDate()} de ${MONTHS2[next.getMonth()][0]}`, `${MONTHS2[next.getMonth()][1]} ${next.getDate()}`];
   return [`El E${n} llega ${es}`, `E${n} arrives ${en}`];
 }
 function epDigits(ep, x, y, p) {

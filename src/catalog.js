@@ -13,6 +13,7 @@ import { normKey } from "./categoryRules.js";
 import { say } from "./i18n.js";
 import { keyOf, pairHashes, groupPanels, readPanels, writePanels, panelOf, noteDead, noteBlocked, noteAlive, usable, accountVerdict } from "./panels.js";
 import { categoryTok, channelTok } from "./channelMatch.js";
+import { readMatch, categoryTier, rankChannels } from "./matchNames.js";
 import { createLiveFailover, liveRef } from "./liveFailover.js";
 import { channelTitles, cleanChannelTitle, categoryKey, normName, decodeEntities } from "./channelTitle.js";
 
@@ -106,10 +107,10 @@ function parseServers(text) {
 // El bootstrap exige un código de versión mínimo (426 / ok:false). Se parte del guardado y se reintenta UNA vez con el
 // mayor entre minimum_version_code y latest_version_code que el propio servicio declare; el que funciona se guarda.
 async function fetchServerList(opts) {
-  const t = opts && opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {};
+  const t = () => (opts && opts.until ? { timeoutMs: Math.max(1, opts.until - Date.now()) } : opts && opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {});
   let code = readVersionCode();
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await kino.fetch(BOOTSTRAP_URL + "?v=" + Date.now(), { headers: { ...vegetaHeaders(code), "Accept": "application/json" }, ...t });
+    const r = await kino.fetch(BOOTSTRAP_URL + "?v=" + Date.now(), { headers: { ...vegetaHeaders(code), "Accept": "application/json" }, ...t() });
     let data = null;
     try { data = r.json(); } catch (_) { data = null; }
     if (!r.ok || !data || data.ok === false) {
@@ -121,7 +122,7 @@ async function fetchServerList(opts) {
     let list = [];
     if (typeof data.servers_text === "string" && data.servers_text.trim()) list = parseServers(data.servers_text);
     if (!list.length && typeof data.servers_url === "string" && data.servers_url.trim()) {
-      const r2 = await kino.fetch(data.servers_url, { headers: { ...vegetaHeaders(code), "Accept": "text/plain" }, ...t });
+      const r2 = await kino.fetch(data.servers_url, { headers: { ...vegetaHeaders(code), "Accept": "text/plain" }, ...t() });
       if (r2.ok) list = parseServers(r2.text());
     }
     if (!list.length) {
@@ -358,7 +359,7 @@ async function api(action, extra = {}, opts = {}) {
   const until = opts.until || 0;
   let last = "";
   for (let pass = 0; pass < (until ? 1 : 2); pass++) {
-    const st = await loadServers(pass === 1, pass === 0 ? STALE_OK : undefined);
+    const st = await loadServers(pass === 1, pass === 0 ? { ...STALE_OK, until } : undefined);
     if (pass === 0 && !until) await backHome();
     const st2 = readSrvs();
     if (st2 && pass === 0) { st.idx = st2.idx; st.ok = st2.ok; st.okAt = st2.okAt; st.homeAt = st2.homeAt; }
@@ -1761,6 +1762,44 @@ export async function liveSearchDetailed({ query }, { budgetMs = 11000 } = {}) {
 export async function liveSearch(args) {
   const { items } = await liveSearchDetailed(args);
   return { items };
+}
+
+// ---- el canal de un partido -------------------------------------------------------
+
+// Solo las categorías donde puede estar (categoryTier), las más probables primero, de a tres y como mucho MATCH_CATS. Contesta en
+// [budgetMs] aunque el servidor no: cada petición lleva el tiempo que queda, y lo que no se alcanzó a mirar se dice en `partial`.
+const MATCH_CATS = 36;
+const MATCH_MAX = 30;
+
+/** Los canales que pueden pasar [match] ({ home, away, league, date }): { exact, maybe, partial, sports: una categoría de deportes o "" }. */
+export async function matchChannels(match, { budgetMs = 4000 } = {}) {
+  const until = Date.now() + budgetMs;
+  const cats = visibleLive(await liveCats({ until })).filter((c) => !c.adult);
+  const srv = serverByKey(serverKey());
+  const who = readMatch(match);
+  const plan = cats.map((c) => ({ c, tier: categoryTier(c, who) })).filter((x) => x.tier !== null).sort((a, b) => a.tier - b.tier);
+  let read = 0, here = false;
+  const hits = (await pool(plan.slice(0, MATCH_CATS), 3, async ({ c, tier }) => {
+    const left = until - Date.now();
+    if ((here && tier > 1) || left < 1000) return []; // ya apareció entre los partidos: no hace falta mirar el resto
+    let list;
+    try { list = await fetchCategory("get_live_streams", c.id, srv, { timeoutMs: left }); } catch (_) { return []; }
+    read++;
+    const ranks = rankChannels(list.map((s) => String((s && s.name) || "")), c.name, who);
+    if (ranks.includes(1)) here = true;
+    return list.map((s, i) => ({ rank: ranks[i], it: ranks[i] ? liveItem(s, c.id, false) : null })).filter((h) => h.it);
+  })).flat().sort((a, b) => a.rank - b.rank);
+  if (!read && plan.length) throw kino.error("unavailable", "el servidor no respondió a tiempo");
+  const seen = new Set();
+  const once = hits.filter((h) => !seen.has(h.it.id) && seen.add(h.it.id));
+  const shown = shownTitles(once.map((h) => ({ name: h.it.title })), "");
+  once.forEach((h, i) => { h.it.title = shown[i]; });
+  const of = (ok) => once.filter((h) => ok(h.rank)).slice(0, MATCH_MAX).map((h) => h.it);
+  const sports = cats.filter((c) => c.genre === "deportes");
+  return {
+    exact: of((r) => r === 1), maybe: of((r) => r > 1), partial: !here && read < plan.length,
+    sports: (sports.find((c) => /deport|sport/i.test(c.title)) || sports[0] || { id: "" }).id,
+  };
 }
 
 // ---- canales de tu país ---------------------------------------------------------
