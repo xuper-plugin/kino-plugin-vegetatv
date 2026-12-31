@@ -103,7 +103,7 @@ let liveCats = null;
 let found = null;
 let liveFound = null;
 const MATCH_MS = 5 * 60 * 1000;
-const matchHits = new Map(); // "<servidor>|<partido>" -> { at, exact, maybe, partial, sports }: volver al mismo partido no lo busca otra vez
+const matchHits = new Map(); // "<servidor>|<partido>" -> { at, run (matchChannels) }: volver al mismo partido sigue donde iba
 let pickServers = null; // lista para el selector de servidor (respaldo si el auto-elegido no responde)
 let cacheKey = null;
 let mustRefetch = false; // the view threw: «Reintentar» asks for the file again even with a fresh copy
@@ -219,12 +219,9 @@ function syncServer() {
 }
 
 const langOf = (ev) => (ev && ev.lang === "en" ? "en" : "es");
-/**
- * El partido con el que se abrió la ruta live, hasta que la persona busca otra cosa o elige una categoría (`lq`, "" incluido). Viene
- * en `params` desde «Partidos de hoy» y en `args` desde la sección del Inicio de Kino (src/homeSection.js).
- */
-const matchOf = (state, route) => {
-  const m = typeof state.lq === "string" || !route ? null : (route.params && route.params.match) || (route.args && route.args.match);
+/** El partido con el que se abrió la ruta live: en `params` desde «Partidos de hoy», en `args` desde la sección del Inicio de Kino (homeSection.js). */
+const matchOf = (route) => {
+  const m = route && ((route.params && route.params.match) || (route.args && route.args.match));
   return m && typeof m.home === "string" && typeof m.away === "string" ? m : null;
 };
 const matchKey = (m) => [cat.serverKey(), m.home, m.away, m.date].join("|");
@@ -807,8 +804,11 @@ export async function screen(ctx) {
       return searchView({ query, status, items, enriching, partial: !!(found && found.q === query && found.partial), history: query === "" ? readHistory() : [], device: c.device });
     }
     if (name === "live") {
-      const match = matchOf(state, c.route);
-      if (match) return matchView({ match, found: matchHit(match), failed: state.lfail === true, device: c.device });
+      const match = matchOf(c.route);
+      if (match) {
+        const hit = matchHit(match), cards = (items) => cardsOf(items.map(channelCard));
+        return matchView({ match, found: hit && { ...hit.run, exact: cards(hit.run.exact), maybe: cards(hit.run.maybe) }, failed: !hit && state.lfail === true, device: c.device });
+      }
       const cur = typeof state.lcat === "string" ? state.lcat : liveCats && liveCats[0] ? liveCats[0].id : null;
       const lq = typeof state.lq === "string" ? state.lq : "";
       const failed = state.lfail === true;
@@ -1069,7 +1069,7 @@ const events = {
   },
   async open(ev) {
     const { route, state } = ev;
-    if (matchOf(state, route)) return events.ltick(ev); // desde la sección del Inicio de Kino: a buscar ya, sin esperar al temporizador
+    if (matchOf(route)) return events.ltick(ev); // desde la sección del Inicio de Kino: a buscar ya, sin esperar al temporizador
     if (route && route.name && route.name !== "main") return null;
     forgetTries();
     const answer = { state: { tab: tabOf(state, route), lang: wantedLang(state), ...bump(state), failed: null } };
@@ -1220,15 +1220,15 @@ const events = {
   // Solo la primera ruta trae `args`: desde ahí no hay a cuál volver y se cierra.
   back({ route }) { return route && route.args ? { close: true } : { route: { pop: true }, state: { sq: null, sstate: null } }; },
   async ltick({ state, route }) {
-    const match = matchOf(state, route);
+    const match = matchOf(route);
     if (match) {
-      if (!matchHit(match)) {
-        let out;
-        try { out = await cat.matchChannels(match); } catch (_) { return { state: { lfail: true } }; }
-        syncServer();
-        matchHits.set(matchKey(match), { ...out, at: Date.now(), exact: cardsOf(out.exact.map(channelCard)), maybe: cardsOf(out.maybe.map(channelCard)) });
-      }
-      return { state: bump(state) };
+      const hit = matchHit(match);
+      let run;
+      try { run = await cat.matchChannels(match, hit && hit.run); } catch (_) { return { state: { lfail: true } }; }
+      if (hit && run === hit.run) return null;
+      syncServer();
+      matchHits.set(matchKey(match), { at: Date.now(), run });
+      return { state: { ...bump(state), lfail: null } };
     }
     const lq = typeof state.lq === "string" ? state.lq : "";
     if (lq !== "") {
@@ -1257,12 +1257,18 @@ const events = {
     }
     return { state: { lcat: cur } };
   },
-  lsearch({ value }) {
+  lsearch({ value, route }) {
     const raw = typeof value === "string" ? value : value && typeof value.lq === "string" ? value.lq : "";
     const q = raw.trim().slice(0, 100);
-    return { state: { lq: q } };
+    if (!matchOf(route)) return { state: { lq: q } };
+    return q ? { route: { push: "live" }, state: { lcat: null, lq: q, lfail: null, inputs: { lq: null } } } : null; // aparte: Atrás vuelve al partido
   },
-  lcat({ value, arg }) { const id = value ?? arg; return typeof id === "string" && id !== "" ? { state: { lcat: id, lq: "", lfail: null } } : null; },
+  async lsports() {
+    let id = null;
+    try { id = await cat.sportsCategory(); } catch (_) { /* En vivo abre en su primera categoría */ }
+    return { route: { push: "live" }, state: { lcat: id, lq: null, lfail: null } };
+  },
+  lcat({ value }) { return typeof value === "string" && value !== "" ? { state: { lcat: value, lfail: null } } : null; },
   lretry() { liveFound = null; return { state: { lfail: null } }; },
   go(ev) {
     const { arg } = ev, from = () => cameFrom(ev, "go:" + arg);

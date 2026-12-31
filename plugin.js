@@ -3542,8 +3542,16 @@ var hostnameOf2 = (srv) => {
     return "";
   }
 };
+var quota = /* @__PURE__ */ new Map();
+function quotaOf(key, take2 = 0) {
+  const now = Date.now(), q = quota.get(key) || { left: 60, at: now };
+  const left = Math.max(0, Math.min(60, q.left + Math.max(0, now - q.at) / 1e3) - take2);
+  quota.set(key, { left, at: now });
+  return left;
+}
 var aliveAt = /* @__PURE__ */ new Map();
 async function callServer(srv, action3, extra, opts) {
+  quotaOf(keyOf(srv), 1);
   const params = new URLSearchParams({ username: srv.username, password: srv.password, ...action3 ? { action: action3 } : {}, ...extra });
   let r;
   try {
@@ -4857,44 +4865,58 @@ async function liveSearch(args) {
   const { items } = await liveSearchDetailed(args);
   return { items };
 }
-var MATCH_CATS = 36;
+var MATCH_CATS = 100;
+var MATCH_STEP = 6;
+var MATCH_SPARE = 12;
 var MATCH_MAX = 30;
-async function matchChannels(match, { budgetMs = 4e3 } = {}) {
-  const until = Date.now() + budgetMs;
+async function matchChannels(match, run = null) {
+  const until = Date.now() + 4e3;
   const cats = visibleLive(await liveCats({ until })).filter((c) => !c.adult);
-  const srv = serverByKey(serverKey());
-  const who = readMatch(match);
-  const plan = cats.map((c) => ({ c, tier: categoryTier(c, who) })).filter((x) => x.tier !== null).sort((a, b) => a.tier - b.tier);
-  let read2 = 0, here = false;
-  const hits = (await pool(plan.slice(0, MATCH_CATS), 3, async ({ c, tier }) => {
-    const left = until - Date.now();
-    if (here && tier > 1 || left < 1e3) return [];
+  const key = serverKey(), srv = serverByKey(key), who = readMatch(match);
+  if (!run || run.key !== key) {
+    const left2 = cats.map((c) => ({ id: c.id, name: c.name, tier: categoryTier(c, who), tries: 0 })).filter((x) => x.tier !== null).sort((a, b) => a.tier - b.tier);
+    run = { key, asked: 0, idle: 0, left: left2, exact: [], maybe: [], done: !left2.length, partial: false };
+  }
+  if (run.done) return run;
+  const ask = run.left.filter((x) => !memoList(key, "get_live_streams", x.id));
+  const room = Math.floor(quotaOf(key)) - MATCH_SPARE;
+  const wait = new Set(ask.slice(room < Math.min(MATCH_STEP, ask.length) ? 0 : run.asked ? MATCH_STEP : room));
+  const turn = run.left.filter((x) => !wait.has(x)).slice(0, MATCH_CATS - run.asked);
+  if (!turn.length) return run;
+  const read2 = /* @__PURE__ */ new Set();
+  let here = false, asked = run.asked;
+  const hits = (await pool(turn, 3, async (x) => {
+    const left2 = until - Date.now();
+    if (here && x.tier > 1 || left2 < 1e3) return [];
     let list5;
+    asked++;
+    x.tries++;
     try {
-      list5 = await fetchCategory("get_live_streams", c.id, srv, { timeoutMs: left });
+      list5 = await fetchCategory("get_live_streams", x.id, srv, { timeoutMs: left2 });
     } catch (_) {
       return [];
     }
-    read2++;
-    const ranks = rankChannels(list5.map((s) => String(s && s.name || "")), c.name, who);
+    read2.add(x);
+    const ranks = rankChannels(list5.map((s) => String(s && s.name || "")), x.name, who);
     if (ranks.includes(1)) here = true;
-    return list5.map((s, i) => ({ rank: ranks[i], it: ranks[i] ? liveItem(s, c.id, false) : null })).filter((h) => h.it);
+    return list5.map((s, i) => ({ rank: ranks[i], it: ranks[i] ? liveItem(s, x.id, false) : null })).filter((h) => h.it);
   })).flat().sort((a, b) => a.rank - b.rank);
-  if (!read2 && plan.length) throw kino.error("unavailable", "el servidor no respondi\xF3 a tiempo");
-  const seen = /* @__PURE__ */ new Set();
-  const once2 = hits.filter((h) => !seen.has(h.it.id) && seen.add(h.it.id));
-  const shown2 = shownTitles(once2.map((h) => ({ name: h.it.title })), "");
-  once2.forEach((h, i) => {
+  if (!run.asked && !read2.size) throw kino.error("unavailable", "el servidor no respondi\xF3 a tiempo");
+  const seen = new Set([...run.exact, ...run.maybe].map((it) => it.id));
+  const fresh = hits.filter((h) => !seen.has(h.it.id) && seen.add(h.it.id));
+  const shown2 = shownTitles(fresh.map((h) => ({ name: h.it.title })), "");
+  fresh.forEach((h, i) => {
     h.it.title = shown2[i];
   });
-  const of = (ok) => once2.filter((h) => ok(h.rank)).slice(0, MATCH_MAX).map((h) => h.it);
-  const sports = cats.filter((c) => c.genre === "deportes");
-  return {
-    exact: of((r) => r === 1),
-    maybe: of((r) => r > 1),
-    partial: !here && read2 < plan.length,
-    sports: (sports.find((c) => /deport|sport/i.test(c.title)) || sports[0] || { id: "" }).id
-  };
+  const more = (had, ok) => [...had, ...fresh.filter((h) => ok(h.rank)).map((h) => h.it)].slice(0, MATCH_MAX);
+  const left = run.left.filter((x) => !read2.has(x)).sort((a, b) => a.tries - b.tries);
+  const exact = more(run.exact, (r) => r === 1), idle = read2.size ? 0 : run.idle + 1;
+  const done = exact.length > 0 || !left.length || asked >= MATCH_CATS || idle > 1;
+  return { key, asked, idle, left, exact, maybe: more(run.maybe, (r) => r > 1), done, partial: done && !exact.length && left.length > 0 };
+}
+async function sportsCategory() {
+  const sports = visibleLive(await liveCats({ until: Date.now() + 4e3 })).filter((c) => !c.adult && c.genre === "deportes");
+  return (sports.find((c) => /deport|sport/i.test(c.title)) || sports[0] || { id: null }).id;
 }
 var isCountryCode = (cc) => COUNTRY_PHRASES.some(([, code]) => code === cc);
 async function countryRow(limit = 20, opts = {}) {
@@ -6069,9 +6091,10 @@ function matchView({ match, found: found2, failed = false, device = "phone" }) {
     onTap: { go: { play: { ref: c.ref, kind: "live", id: c.id, title: c.title } } }
   }));
   const otherWays = { type: "Row", key: "matchElse", wrap: true, gap: 8, children: [
-    ...found2 && found2.sports ? [{ type: "ElevatedButton", key: "matchSports", ...twin("seeSports", "labelText"), icon: "sports", onPressed: { event: "lcat", arg: found2.sports } }] : [],
+    { type: "ElevatedButton", key: "matchSports", ...twin("seeSports", "labelText"), icon: "sports", onPressed: "lsports" },
     { type: "Button", variant: "secondary", key: "matchServer", ...twin("changeServer", "labelText"), icon: "language", onPressed: "tServers" }
   ] };
+  const { exact, maybe, done, partial } = found2 || { exact: [], maybe: [], done: false };
   const body = [
     ...tv ? [] : [form()],
     { type: "Column", key: "matchTitle", gap: 4, children: [
@@ -6079,18 +6102,18 @@ function matchView({ match, found: found2, failed = false, device = "phone" }) {
       ...match.league ? [{ type: "Text", text: match.league, textEn: match.league, style: "caption", color: "muted" }] : []
     ] }
   ];
-  if (failed) body.push({ type: "MaterialBanner", key: "matchFailed", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "lretry" } }, otherWays);
-  else if (!found2) body.push({ type: "CircularProgressIndicator", key: "matchSpin", ...twin("matchLooking", "text") });
-  else {
-    if (found2.exact.length) body.push(heading2("matchHere"), ...channels2("match", found2.exact));
-    else body.push(heading2("matchNone"), ...found2.partial ? [{ type: "Text", ...twin("searchPartial", "text"), style: "caption", color: "muted" }] : [], otherWays);
-    if (found2.maybe.length) body.push(heading2("matchMaybe"), ...channels2("maybe", found2.maybe));
-  }
+  if (failed) body.push({ type: "MaterialBanner", key: "matchFailed", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "lretry" } });
+  else if (exact.length) body.push(heading2("matchHere"), ...channels2("match", exact));
+  else if (!done) body.push({ type: "CircularProgressIndicator", key: "matchSpin", ...twin("matchLooking", "text") });
+  else body.push(heading2("matchNone"), ...partial ? [{ type: "Text", ...twin("searchPartial", "text"), style: "caption", color: "muted" }] : []);
+  body.push(otherWays);
+  if (maybe.length) body.push(heading2("matchMaybe"), ...channels2("maybe", maybe));
   return {
     type: "Scaffold",
     appBar: backBar(tv, tv ? { title: form() } : twin("live", "title")),
     body: { type: "SingleChildScrollView", key: "live-match", children: [{ type: "Column", padding: { compact: 12, expanded: 24 }, gap: 16, children: body }] },
-    ...!failed && !found2 ? { every: { ms: 1e3, event: "ltick" } } : {}
+    ...!failed && !done ? { every: { ms: 1e3, event: "ltick", steady: true } } : {}
+    // steady: sin él, Kino espera el doble de lo que tardó la tanda
   };
 }
 var text = (key, extra = {}, vars) => ({ type: "Text", ...twin(key, "text", vars), ...extra });
@@ -8947,8 +8970,8 @@ function syncServer() {
   }
 }
 var langOf = (ev) => ev && ev.lang === "en" ? "en" : "es";
-var matchOf = (state, route) => {
-  const m = typeof state.lq === "string" || !route ? null : route.params && route.params.match || route.args && route.args.match;
+var matchOf = (route) => {
+  const m = route && (route.params && route.params.match || route.args && route.args.match);
   return m && typeof m.home === "string" && typeof m.away === "string" ? m : null;
 };
 var matchKey = (m) => [serverKey(), m.home, m.away, m.date].join("|");
@@ -9496,8 +9519,11 @@ async function screen2(ctx) {
       return searchView({ query, status, items, enriching, partial: !!(found && found.q === query && found.partial), history: query === "" ? readHistory() : [], device: c.device });
     }
     if (name === "live") {
-      const match = matchOf(state, c.route);
-      if (match) return matchView({ match, found: matchHit(match), failed: state.lfail === true, device: c.device });
+      const match = matchOf(c.route);
+      if (match) {
+        const hit = matchHit(match), cards2 = (items) => cardsOf(items.map(channelCard2));
+        return matchView({ match, found: hit && { ...hit.run, exact: cards2(hit.run.exact), maybe: cards2(hit.run.maybe) }, failed: !hit && state.lfail === true, device: c.device });
+      }
       const cur = typeof state.lcat === "string" ? state.lcat : liveCats2 && liveCats2[0] ? liveCats2[0].id : null;
       const lq = typeof state.lq === "string" ? state.lq : "";
       const failed = state.lfail === true;
@@ -9773,7 +9799,7 @@ var events = {
   },
   async open(ev) {
     const { route, state } = ev;
-    if (matchOf(state, route)) return events.ltick(ev);
+    if (matchOf(route)) return events.ltick(ev);
     if (route && route.name && route.name !== "main") return null;
     forgetTries();
     const answer = { state: { tab: tabOf2(state, route), lang: wantedLang(state), ...bump(state), failed: null } };
@@ -9940,19 +9966,19 @@ var events = {
     return route && route.args ? { close: true } : { route: { pop: true }, state: { sq: null, sstate: null } };
   },
   async ltick({ state, route }) {
-    const match = matchOf(state, route);
+    const match = matchOf(route);
     if (match) {
-      if (!matchHit(match)) {
-        let out;
-        try {
-          out = await matchChannels(match);
-        } catch (_) {
-          return { state: { lfail: true } };
-        }
-        syncServer();
-        matchHits.set(matchKey(match), { ...out, at: Date.now(), exact: cardsOf(out.exact.map(channelCard2)), maybe: cardsOf(out.maybe.map(channelCard2)) });
+      const hit = matchHit(match);
+      let run;
+      try {
+        run = await matchChannels(match, hit && hit.run);
+      } catch (_) {
+        return { state: { lfail: true } };
       }
-      return { state: bump(state) };
+      if (hit && run === hit.run) return null;
+      syncServer();
+      matchHits.set(matchKey(match), { at: Date.now(), run });
+      return { state: { ...bump(state), lfail: null } };
     }
     const lq = typeof state.lq === "string" ? state.lq : "";
     if (lq !== "") {
@@ -9993,14 +10019,22 @@ var events = {
     }
     return { state: { lcat: cur } };
   },
-  lsearch({ value }) {
+  lsearch({ value, route }) {
     const raw = typeof value === "string" ? value : value && typeof value.lq === "string" ? value.lq : "";
     const q = raw.trim().slice(0, 100);
-    return { state: { lq: q } };
+    if (!matchOf(route)) return { state: { lq: q } };
+    return q ? { route: { push: "live" }, state: { lcat: null, lq: q, lfail: null, inputs: { lq: null } } } : null;
   },
-  lcat({ value, arg }) {
-    const id = value ?? arg;
-    return typeof id === "string" && id !== "" ? { state: { lcat: id, lq: "", lfail: null } } : null;
+  async lsports() {
+    let id = null;
+    try {
+      id = await sportsCategory();
+    } catch (_) {
+    }
+    return { route: { push: "live" }, state: { lcat: id, lq: null, lfail: null } };
+  },
+  lcat({ value }) {
+    return typeof value === "string" && value !== "" ? { state: { lcat: value, lfail: null } } : null;
   },
   lretry() {
     liveFound = null;

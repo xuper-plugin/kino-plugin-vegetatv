@@ -240,6 +240,16 @@ function badAnswer(action, data) {
 
 const hostnameOf = (srv) => { try { return new URL(srv.url).hostname; } catch (_) { return ""; } };
 
+// Un servidor IPTV admite 60 peticiones por minuto, y así las cuenta Kino por servidor (AnyHostFetchBudget): 60 de golpe y una más por
+// segundo. Las que le caben a cada cuenta en este momento, descontando [take].
+const quota = new Map(); // key -> { left, at }
+function quotaOf(key, take = 0) {
+  const now = Date.now(), q = quota.get(key) || { left: 60, at: now };
+  const left = Math.max(0, Math.min(60, q.left + Math.max(0, now - q.at) / 1000) - take);
+  quota.set(key, { left, at: now });
+  return left;
+}
+
 // When each account last answered well in this runtime (key -> ms): the screen loads from the active server without a
 // health check first while it answered lately (activeConfirmed).
 const aliveAt = new Map();
@@ -250,6 +260,7 @@ const aliveAt = new Map();
 // [action] null: the account's login answer (player_api.php with no action: user_info and server_info, a few hundred
 // bytes), the cheap liveness probe.
 async function callServer(srv, action, extra, opts) {
+  quotaOf(keyOf(srv), 1);
   const params = new URLSearchParams({ username: srv.username, password: srv.password, ...(action ? { action } : {}), ...extra });
   let r;
   try {
@@ -1766,40 +1777,63 @@ export async function liveSearch(args) {
 
 // ---- el canal de un partido -------------------------------------------------------
 
-// Solo las categorías donde puede estar (categoryTier), las más probables primero, de a tres y como mucho MATCH_CATS. Contesta en
-// [budgetMs] aunque el servidor no: cada petición lleva el tiempo que queda, y lo que no se alcanzó a mirar se dice en `partial`.
-const MATCH_CATS = 36;
+// Se busca por tandas (cada una, un golpe del temporizador de la pantalla) en las categorías donde puede estar (categoryTier), las más
+// probables primero y de a tres. Una tanda dura 4 s como mucho. La primera lee las que alcance; las siguientes, pocas: Kino atiende al
+// plugin de a una llamada, y lo que la persona toque espera a que acabe la tanda.
+const MATCH_CATS = 100; // el tope, cerca de un minuto: casi todos los servidores tienen menos de 70 y alguno pasa de 180
+const MATCH_STEP = 6;
+const MATCH_SPARE = 12; // de las que admite el servidor (quotaOf), las que se dejan para abrir el canal
 const MATCH_MAX = 30;
 
-/** Los canales que pueden pasar [match] ({ home, away, league, date }): { exact, maybe, partial, sports: una categoría de deportes o "" }. */
-export async function matchChannels(match, { budgetMs = 4000 } = {}) {
-  const until = Date.now() + budgetMs;
+/**
+ * Una tanda más de la búsqueda de los canales que pueden pasar [match] ({ home, away, league, date }); [run]: lo que devolvió la
+ * anterior. { exact, maybe, done, partial }: los nuevos van detrás de los que ya estaban; `partial`: terminó sin haberlo mirado todo.
+ * Devuelve el mismo [run] si todavía no se le puede pedir nada más al servidor.
+ */
+export async function matchChannels(match, run = null) {
+  const until = Date.now() + 4000;
   const cats = visibleLive(await liveCats({ until })).filter((c) => !c.adult);
-  const srv = serverByKey(serverKey());
-  const who = readMatch(match);
-  const plan = cats.map((c) => ({ c, tier: categoryTier(c, who) })).filter((x) => x.tier !== null).sort((a, b) => a.tier - b.tier);
-  let read = 0, here = false;
-  const hits = (await pool(plan.slice(0, MATCH_CATS), 3, async ({ c, tier }) => {
+  const key = serverKey(), srv = serverByKey(key), who = readMatch(match);
+  if (!run || run.key !== key) {
+    const left = cats.map((c) => ({ id: c.id, name: c.name, tier: categoryTier(c, who), tries: 0 })).filter((x) => x.tier !== null).sort((a, b) => a.tier - b.tier);
+    run = { key, asked: 0, idle: 0, left, exact: [], maybe: [], done: !left.length, partial: false };
+  }
+  if (run.done) return run;
+  const ask = run.left.filter((x) => !memoList(key, "get_live_streams", x.id));
+  const room = Math.floor(quotaOf(key)) - MATCH_SPARE;
+  const wait = new Set(ask.slice(room < Math.min(MATCH_STEP, ask.length) ? 0 : run.asked ? MATCH_STEP : room));
+  const turn = run.left.filter((x) => !wait.has(x)).slice(0, MATCH_CATS - run.asked);
+  if (!turn.length) return run;
+  const read = new Set();
+  let here = false, asked = run.asked;
+  const hits = (await pool(turn, 3, async (x) => {
     const left = until - Date.now();
-    if ((here && tier > 1) || left < 1000) return []; // ya apareció entre los partidos: no hace falta mirar el resto
+    if ((here && x.tier > 1) || left < 1000) return []; // ya apareció entre los partidos: no hace falta mirar el resto
     let list;
-    try { list = await fetchCategory("get_live_streams", c.id, srv, { timeoutMs: left }); } catch (_) { return []; }
-    read++;
-    const ranks = rankChannels(list.map((s) => String((s && s.name) || "")), c.name, who);
+    asked++;
+    x.tries++;
+    try { list = await fetchCategory("get_live_streams", x.id, srv, { timeoutMs: left }); } catch (_) { return []; }
+    read.add(x);
+    const ranks = rankChannels(list.map((s) => String((s && s.name) || "")), x.name, who);
     if (ranks.includes(1)) here = true;
-    return list.map((s, i) => ({ rank: ranks[i], it: ranks[i] ? liveItem(s, c.id, false) : null })).filter((h) => h.it);
+    return list.map((s, i) => ({ rank: ranks[i], it: ranks[i] ? liveItem(s, x.id, false) : null })).filter((h) => h.it);
   })).flat().sort((a, b) => a.rank - b.rank);
-  if (!read && plan.length) throw kino.error("unavailable", "el servidor no respondió a tiempo");
-  const seen = new Set();
-  const once = hits.filter((h) => !seen.has(h.it.id) && seen.add(h.it.id));
-  const shown = shownTitles(once.map((h) => ({ name: h.it.title })), "");
-  once.forEach((h, i) => { h.it.title = shown[i]; });
-  const of = (ok) => once.filter((h) => ok(h.rank)).slice(0, MATCH_MAX).map((h) => h.it);
-  const sports = cats.filter((c) => c.genre === "deportes");
-  return {
-    exact: of((r) => r === 1), maybe: of((r) => r > 1), partial: !here && read < plan.length,
-    sports: (sports.find((c) => /deport|sport/i.test(c.title)) || sports[0] || { id: "" }).id,
-  };
+  if (!run.asked && !read.size) throw kino.error("unavailable", "el servidor no respondió a tiempo");
+  const seen = new Set([...run.exact, ...run.maybe].map((it) => it.id));
+  const fresh = hits.filter((h) => !seen.has(h.it.id) && seen.add(h.it.id));
+  const shown = shownTitles(fresh.map((h) => ({ name: h.it.title })), "");
+  fresh.forEach((h, i) => { h.it.title = shown[i]; });
+  const more = (had, ok) => [...had, ...fresh.filter((h) => ok(h.rank)).map((h) => h.it)].slice(0, MATCH_MAX);
+  const left = run.left.filter((x) => !read.has(x)).sort((a, b) => a.tries - b.tries); // la que falló se intenta otra vez, al final
+  const exact = more(run.exact, (r) => r === 1), idle = read.size ? 0 : run.idle + 1;
+  const done = exact.length > 0 || !left.length || asked >= MATCH_CATS || idle > 1; // dos tandas seguidas sin respuesta: no se insiste
+  return { key, asked, idle, left, exact, maybe: more(run.maybe, (r) => r > 1), done, partial: done && !exact.length && left.length > 0 };
+}
+
+/** Una categoría de deportes del servidor activo, para «Ver canales de deportes»; null si no tiene. */
+export async function sportsCategory() {
+  const sports = visibleLive(await liveCats({ until: Date.now() + 4000 })).filter((c) => !c.adult && c.genre === "deportes");
+  return (sports.find((c) => /deport|sport/i.test(c.title)) || sports[0] || { id: null }).id;
 }
 
 // ---- canales de tu país ---------------------------------------------------------
