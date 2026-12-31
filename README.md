@@ -2,7 +2,7 @@
 
 Plugin de Kino: películas, series y TV en vivo en Vegeta TV. No pide usuario ni contraseña: las credenciales se obtienen solas desde el servicio, y el plugin cambia de servidor si uno falla.
 
-Requiere Kino 0.9.94 o posterior. Ver un canal dentro del Inicio, Kino 0.9.95.
+Requiere Kino 0.9.94 o posterior. Ver un canal dentro del Inicio, Kino 0.9.95. La sección «Hoy en vivo» para el Inicio de Kino, Kino 1.2.0.
 
 - **Inicio "El torneo":** la portada con los estrenos para elegir, colecciones por tema, estudio, actor y saga, duelo del día, Top 10, anime, capítulos nuevos, un canal en vivo ahí mismo y los partidos de hoy. Todo sale de lo que **ese servidor** tiene: al cambiar de servidor se arma de nuevo. En el celular ofrece una vez poner Vegeta TV en la pantalla de inicio; después queda en el menú.
 - **Caminos y álbum:** cada colección abre un camino con sus películas en orden de estreno; al volver de ver una, el plugin pregunta si la terminaste. El avance se guarda por película (id de TMDB), así que no se pierde al cambiar de servidor, y la carta de un camino completo queda dorada en el álbum.
@@ -10,6 +10,7 @@ Requiere Kino 0.9.94 o posterior. Ver un canal dentro del Inicio, Kino 0.9.95.
 - **Búsqueda instantánea:** un índice de ≈ 46.000 títulos (películas y series) vive en el `kino.catalog` de Kino y se busca ahí, sin recorrer categorías en vivo. Si no está listo, o no hay resultados, se busca en vivo como siempre.
 - **Series:** ficha con temporadas y episodios.
 - **En vivo:** categorías, canales con logo y número, búsqueda de canales y guía de programación (cuando el servidor la publica).
+- **Partidos:** «Hoy en vivo» (`src/homeSection.js`) pone los partidos del día en el Inicio de Kino del celular; la agrega cada persona. Tocar uno, ahí o en «Partidos de hoy», busca su canal por los nombres de los equipos y de la liga (`src/matchNames.js`) en las categorías de deportes del servidor, por tandas y hasta 100 categorías; si no está, lo dice y ofrece los canales de deportes u otro servidor.
 - **TMDB al vuelo:** solo el id de lo que se muestra (primeras filas del Home y primeros resultados de búsqueda), con `kino.tmdb`: la clave y la caché son de Kino, el plugin no lleva ninguna.
 - **Contenido 18+:** las categorías adultas se marcan y Kino las muestra solo con el código 18+ desbloqueado; el inicio las omite.
 - **Servidores:** guarda una lista, prefiere HTTPS, recuerda el que elegiste (también al renovar la lista cada 6 horas) y pasa a otro cuando falla. Las cuentas muertas ("Invalid username or password") se recuerdan un día y no gastan peticiones.
@@ -47,6 +48,8 @@ Se puebla por etapas cortas: los jobs de Kino no pueden usar `kino.catalog`, as�
 El catálogo admite 100.000 títulos; si se pasara, el plugin se queda con lo que cupo y lo marca.
 
 ## Estado
+
+0.3.6: «Hoy en vivo», una sección con los partidos del día para el Inicio de Kino 1.2.0 en el celular; tocar un partido busca su canal en el servidor (antes salía una lista vacía). Se probó en un Redmi y en un emulador de Android TV.
 
 0.3.5: en la TV, Películas y Series: al volver de un título el control queda en su tarjeta, la tarjeta elegida se ve entera y cada pulsación baja una fila; lo que se abre desde «Más secciones» vuelve al Inicio con Atrás. Se probó en un emulador de Android TV.
 

@@ -1881,7 +1881,7 @@ var say = (key, lang5, vars) => {
 };
 
 // src/version.js
-var PLUGIN_VERSION = "0.3.5";
+var PLUGIN_VERSION = "0.3.6";
 
 // src/panels.js
 var PANELS_KEY = "panels:v1";
@@ -6292,7 +6292,7 @@ async function fetchMatches({ maxAge } = {}) {
         ga: num2(g.away)
       };
       if (!m.id || !m.home.name || !m.away.name || DONE.has(m.short)) continue;
-      if (isLive(m) || m.short === "NS" && new Date(m.date).toDateString() === today2) matches.push(m);
+      if (isLive(m) || new Date(m.date).toDateString() === today2) matches.push(m);
     }
     matches.sort((a, b) => isLive(b) - isLive(a) || rank(a) - rank(b) || (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
     put(KEY3, JSON.stringify({ at: Date.now(), matches }));
@@ -8276,7 +8276,7 @@ function matchCard(m) {
   const key = "tv-match-" + String(m.id).replace(/[^A-Za-z0-9_-]/g, "_");
   const name = [`${m.home.name} y ${m.away.name}`, `${m.home.name} vs ${m.away.name}`];
   const at3 = Date.parse(m.date);
-  const live = m.elapsed !== null || m.short !== "NS";
+  const live = isLive(m);
   const over = live || !(at3 > 0) ? txt(`En vivo ${m.gh ?? 0} - ${m.ga ?? 0}`, `Live ${m.gh ?? 0} - ${m.ga ?? 0}`, { key: key + "-w", style: "label", bold: true, color: "primary", maxLines: 1, positioned: { left: 12, top: 12 } }) : { type: "Text", key: key + "-w", style: "label", bold: true, color: "primary", maxLines: 1, time: at3, timeFormat: "clock", positioned: { left: 12, top: 12 } };
   return wide(key, goMatch(m), focusData(name[0], m.league, m.league), null, [name, m.league ? [m.league, m.league] : null], [over]);
 }

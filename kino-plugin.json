@@ -1,7 +1,7 @@
 {
   "id": "vegeta-tv",
   "name": "Vegeta TV",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "apiVersion": 35,
   "entry": "plugin.js",
   "description": "Películas, series y TV en vivo en Vegeta TV.",
@@ -89,14 +89,6 @@
     },
     {
       "host": "play.pelusa.online",
-      "insecureHttp": true
-    },
-    {
-      "host": "bangplays.xyz",
-      "insecureHttp": true
-    },
-    {
-      "host": "kingipwatch.fit",
       "insecureHttp": true
     }
   ],
@@ -398,6 +390,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "c0ef3ece1b2b4e78a5aec1340b57224168215e8f1699898c7ae47607b533de31a7a9bd55209ae19924151ce53c5d19db78502a0a2a5a7db063c4347b883dda00"
+    "value": "adc73dc328d67363af2802eb67f46b59515eb73c2e209e6603cb2e72b35a157bb438df4166f8cd2b5f609d5735c84f4c6504f6e0f4f62086e859becf03415f03"
   }
 }
