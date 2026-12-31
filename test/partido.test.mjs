@@ -1,9 +1,11 @@
-// El canal de un partido: cómo se reconoce por su nombre (matchNames.js) y la búsqueda con tope de tiempo (catalog.js).
+// El canal de un partido: cómo se reconoce por su nombre (matchNames.js), la búsqueda con tope de tiempo (catalog.js) y la pantalla.
 // Los nombres de canales y categorías son de servidores de verdad.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { installKino, res, kinoError, param, fresh, virtualNet } from "./helpers/fake-kino.mjs";
 import { readMatch, rankChannels, categoryTier } from "../src/matchNames.js";
+import { goMatch } from "../src/football.js";
+import { checkScreenTree } from "../sdk/screen.mjs";
 
 // ---- los nombres ----
 
@@ -195,4 +197,134 @@ test("uno que no contesta, o el plugin sin abrir nunca y sin red buena: falla en
     await assert.rejects(w.net.run(cat.matchChannels(MATCH)));
     assert.ok(w.net.now() - t0 <= 4000, `${list}: ${w.net.now() - t0}`);
   }
+});
+
+// ---- la pantalla ----
+
+const all = (n, ok, out = []) => {
+  if (n && typeof n === "object") { if (ok(n)) out.push(n); for (const v of Object.values(n)) all(v, ok, out); }
+  return out;
+};
+const texts = (tree) => all(tree.body, (x) => x.type === "Text" || x.type === "ListTile").map((x) => x.text || x.title);
+const MAIN = { name: "main", params: {} };
+const SECTION = { name: "live", params: {}, args: { match: MATCH } }; // como la abre la sección del Inicio de Kino
+
+async function open(route, device = "phone", S = null) {
+  S = S || await fresh("screen.js");
+  let state = {};
+  const stack = [route];
+  const view = async () => {
+    const tree = await S.screen({ state, route: stack.at(-1), device, lang: "es" });
+    assert.deepEqual(checkScreenTree(JSON.parse(JSON.stringify(tree)), "es", undefined, { apiVersion: 36 }).dropped, []);
+    return tree;
+  };
+  const ev = async (name, extra = {}) => {
+    const out = await S.screenEvent({ name, state, route: stack.at(-1), device, lang: "es", ...extra });
+    for (const [k, v] of Object.entries((out && out.state) || {})) { if (v === null) delete state[k]; else state[k] = v; } // como Kino
+    if (out && out.route && out.route.push) stack.push({ name: out.route.push, params: JSON.parse(JSON.stringify(out.route.params || {})) });
+    if (out && out.route && out.route.pop && stack.length > 1) stack.pop();
+    return out;
+  };
+  /** Dibuja y atiende el temporizador hasta que no pide más. */
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) { const v = await view(); if (!v.every) return v; await ev(v.every.event); }
+    throw new Error("no se asienta");
+  };
+  const tap = (tree, key) => { const n = all(tree, (x) => x.key === key)[0], t = n.onPressed || n.onTap; return typeof t === "string" ? ev(t) : ev(t.event, { arg: t.arg }); };
+  return { view, ev, settle, tap, route: () => stack.at(-1), again: () => open(route, device, S) }; // again: otra apertura, el mismo plugin
+}
+
+for (const device of ["phone", "tv"]) {
+  test(`${device}: tocar un partido, en la sección o en «Partidos de hoy», abre En vivo buscándolo y muestra sus canales`, async () => {
+    await panel(LISTS);
+    const inApp = await open(MAIN, device);
+    await inApp.ev("lsearch", { value: "tyc" }); // lo que se buscó antes en En vivo no tapa el partido
+    await inApp.ev("go", { arg: goMatch({ home: { name: "Fulham" }, away: { name: "Arsenal" }, league: MATCH.league, date: DATE }).arg });
+    assert.deepEqual(inApp.route(), { name: "live", params: { match: MATCH } });
+    for (const p of [await open(SECTION, device), inApp]) {
+      const first = await p.view();
+      assert.equal(first.every.event, "ltick");
+      assert.ok(all(first, (x) => x.text === "Buscando este partido…").length);
+      const v = await p.settle();
+      assert.deepEqual(texts(v), ["Fulham vs Arsenal", "English Premier League", "Este partido", "€VENTO 2 · Fulh4m Vs Ars3nal · €$PN3", "Puede estar en estos canales", "PL* 1", "PL* 2", "SKY PREMIER LEAGUE"]);
+      assert.deepEqual(all(v, (x) => x.key === "match-0")[0].onTap.go.play, { ref: all(v, (x) => x.key === "match-0")[0].onTap.go.play.ref, kind: "live", id: "live-600", title: "€VENTO 2 · Fulh4m Vs Ars3nal · €$PN3" });
+      assert.equal(all(v, (x) => x.key === "matchElse").length, 0);
+    }
+  });
+}
+
+test("abierta desde la sección busca al abrir, sin esperar al temporizador", async () => {
+  await panel(LISTS);
+  const p = await open(SECTION);
+  await p.view();
+  await p.ev("open");
+  const v = await p.view();
+  assert.equal(v.every, undefined);
+  assert.ok(texts(v).includes("Este partido"));
+});
+
+test("sin canal lo dice y ofrece los de deportes y otro servidor, que lo busca de nuevo", async () => {
+  const w = await panel([["Cine Premium", "HBO"], ["Eventos del Dia", "14:20 · Coventry City vs. Brentford"], ["Argentina Deportes", "ESPN", "TyC"]], { servers: 2 });
+  const p = await open(SECTION);
+  const none = await p.settle();
+  assert.deepEqual(texts(none), ["Fulham vs Arsenal", "English Premier League", "No encontré este partido en este servidor."]);
+  assert.deepEqual(all(none, (x) => x.key === "matchElse")[0].children.map((b) => b.labelText), ["Ver canales de deportes", "Cambiar de servidor"]);
+
+  w.state.cats = LISTS; // el otro servidor sí lo tiene
+  await p.tap(none, "matchServer");
+  assert.equal(p.route().name, "servers");
+  await p.ev("srv.pick", { arg: "1" });
+  assert.equal(p.route().name, "live");
+  assert.ok(texts(await p.settle()).includes("Este partido"));
+
+  const q = await open(SECTION);
+  w.state.cats = [["Eventos del Dia", "14:20 · Coventry City vs. Brentford"], ["Argentina Deportes", "ESPN", "TyC"]];
+  await q.ev("srv.next");
+  const again = await q.settle();
+  await q.tap(again, "matchSports");
+  assert.deepEqual(all(await q.settle(), (x) => x.type === "titleGrid")[0].items.map((i) => i.title), ["ESPN", "TyC"]);
+});
+
+test("volver al mismo partido en unos minutos no lo busca otra vez", async () => {
+  const w = await panel(LISTS);
+  const p = await open(SECTION);
+  await p.settle();
+  const n = w.requests.length;
+  await p.settle();
+  assert.equal(w.requests.length, n);
+  const t = Date.now();
+  Date.now = () => t + 4 * 60 * 1000;
+  await (await p.again()).ev("open");
+  assert.equal(w.requests.length, n, "ni al abrirlo otra vez desde el Inicio, a los cuatro minutos");
+  Date.now = () => t + 6 * 60 * 1000;
+  assert.equal((await p.view()).every.event, "ltick", "pasados cinco, sí");
+});
+
+for (const how of ["dead", "mute"]) test(`si el servidor falla lo dice, con Reintentar y otro servidor (${how === "dead" ? "no contesta" : "da las categorías y ningún canal"})`, async () => {
+  const w = await panel(LISTS, { [how]: true });
+  const p = await open(SECTION);
+  const bad = await p.settle();
+  assert.equal(all(bad, (x) => x.type === "MaterialBanner")[0].action.onTap, "lretry");
+  assert.deepEqual(all(bad, (x) => x.key === "matchElse")[0].children.map((b) => b.key), ["matchServer"]);
+  w.state[how] = false;
+  await p.ev("lretry");
+  assert.ok(texts(await p.settle()).includes("Este partido"));
+});
+
+test("escribir en la búsqueda deja el partido, y borrarla no lo trae de vuelta", async () => {
+  await panel(LISTS);
+  const p = await open(SECTION);
+  await p.settle();
+  await p.ev("lsearch", { value: "tyc" });
+  assert.equal(all(await p.view(), (x) => x.type === "TextField")[0].value, "tyc");
+  await p.ev("lsearch", { value: "" });
+  const v = await p.settle();
+  assert.equal(all(v, (x) => x.key === "matchTitle").length, 0);
+  assert.ok(all(v, (x) => x.type === "titleGrid").length, "los canales de una categoría");
+});
+
+test("Atrás desde esa ruta, que es la primera, cierra la pantalla; desde una apilada vuelve a la anterior", async () => {
+  await panel(LISTS);
+  assert.deepEqual(await (await open(SECTION)).ev("back"), { close: true });
+  assert.deepEqual((await (await open({ name: "live", params: { match: MATCH } })).ev("back")).route, { pop: true });
 });

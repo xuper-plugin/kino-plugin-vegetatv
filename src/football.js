@@ -51,4 +51,15 @@ export async function fetchMatches({ maxAge } = {}) {
   }
 }
 
-export const matchQuery = (m) => String(m.league || m.home.name).trim().slice(0, 60).trim();
+/** Lo que hace falta para buscar el canal de un partido (catalog.js, matchChannels). */
+export const matchRef = (m) => ({ home: m.home.name, away: m.away.name, league: m.league, date: m.date });
+/** Tocar un partido en una pantalla del plugin. */
+export const goMatch = (m) => ({ event: "go", arg: "match:" + JSON.stringify(matchRef(m)) });
+
+/** La hora de un partido en el teléfono, sin Intl y escrita igual en todas partes: ["2:30 p. m.", "2:30 PM"]; null sin fecha. */
+export function clock(m) {
+  const d = new Date(m.date);
+  if (Number.isNaN(d.getTime())) return null;
+  const h = d.getHours(), t = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return h < 12 ? [t + " a. m.", t + " AM"] : [t + " p. m.", t + " PM"];
+}

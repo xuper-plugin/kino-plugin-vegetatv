@@ -3,7 +3,7 @@
 import { txt } from "./scene.js";
 import { rowNode, moreCard, tvFocusData } from "../tvView.js";
 import { cardOf, langChips } from "../screenView.js";
-import { matchQuery } from "../football.js";
+import { goMatch } from "../football.js";
 
 const slim = ({ overview, ...rest }) => rest;
 
@@ -21,7 +21,7 @@ export const filasPhone = (data) => [...chips(data).map((c) => ({ ...c, ...margi
 export const masPartidos = (matches) => (matches || []).slice(3, 6).map((m) => ({
   type: "ListTile", key: "match-more-" + m.id, dense: true,
   title: `${m.home.name} vs ${m.away.name}`, titleEn: `${m.home.name} vs ${m.away.name}`,
-  subtitle: m.league, subtitleEn: m.league, onTap: { event: "go", arg: "match:" + matchQuery(m) },
+  subtitle: m.league, subtitleEn: m.league, onTap: goMatch(m),
 }));
 
 /** [per]: cuántos títulos muestra cada categoría; el resto está tras su «Ver más». */

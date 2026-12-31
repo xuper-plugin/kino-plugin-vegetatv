@@ -8,6 +8,7 @@ import { sealer } from "./helpers/feeds.mjs";
 import { countNodes, depthOf } from "../src/ui/scene.js";
 import { keyOf } from "../src/panels.js";
 import { resetTorneo, refreshTorneo, loadCaminos } from "../src/torneo.js";
+import { matchRef } from "../src/football.js";
 import { checkScreenTree } from "../sdk/screen.mjs";
 import * as mas from "../src/ui/torneoMas.js";
 import { duelSection, torneoPhone } from "../src/ui/torneo.js";
@@ -79,7 +80,7 @@ test("cada evento con su argumento", () => {
   assert.ok(events(mas.storySection(ctx, T), "tPath").includes("9485"));
   assert.deepEqual(events(mas.catchSection(ctx, T), "tAnime"), ["", "peleas", "fantasia", "deportes", "peliculas"]);
   assert.deepEqual(events(mas.liveSection(ctx, T, { tChannel: 0 }), "tChannel"), ["0", "1", "2", "3", "4"]);
-  assert.deepEqual(events(mas.liveSection(ctx, T), "go"), ["match:Liga Portugal", "match:Liga Portugal", "match:Liga Portugal"]);
+  assert.deepEqual(events(mas.liveSection(ctx, T), "go"), [1, 2, 3].map((i) => "match:" + JSON.stringify(matchRef(match(i)))));
   const album = mas.albumSection(ctx, T);
   assert.equal(events(album, "tPath").length, 9);
   assert.equal(events(album, "tPath")[0], T.cartas[7].id);

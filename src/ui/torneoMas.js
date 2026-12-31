@@ -4,7 +4,7 @@ import { CLEAR, place, pic, txt, scene, press } from "./scene.js";
 import { ART, art } from "./torneoArt.js";
 import { imgUrl, caminoOf, allSagas } from "../torneo.js";
 import { progressOf } from "../vistas.js";
-import { matchQuery } from "../football.js";
+import { goMatch, clock } from "../football.js";
 import { button, framed, playMark } from "./camino.js";
 
 // Colores planos del dibujo que no son roles ni piezas del arte.
@@ -200,8 +200,8 @@ export function catchSection(ctx, data, state = {}) {
 
 // ---------- anime ----------
 
-const DAYS = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["miércoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["sábado", "Saturday"]];
-const MONTHS = [["enero", "January"], ["febrero", "February"], ["marzo", "March"], ["abril", "April"], ["mayo", "May"], ["junio", "June"], ["julio", "July"], ["agosto", "August"], ["septiembre", "September"], ["octubre", "October"], ["noviembre", "November"], ["diciembre", "December"]];
+export const DAYS = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["miércoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["sábado", "Saturday"]];
+export const MONTHS = [["enero", "January"], ["febrero", "February"], ["marzo", "March"], ["abril", "April"], ["mayo", "May"], ["junio", "June"], ["julio", "July"], ["agosto", "August"], ["septiembre", "September"], ["octubre", "October"], ["noviembre", "November"], ["diciembre", "December"]];
 const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 /** "El E13 llega el domingo", a la hora del teléfono; null sin próximo capítulo. */
@@ -303,17 +303,13 @@ export function animeSection(ctx, data, state = {}) {
 
 // ---------- en vivo ----------
 
-const two = (n) => String(n).padStart(2, "0");
-/** La hora del teléfono sin Intl, o el marcador si ya empezó. */
+/** La hora, o el marcador si ya empezó. */
 function when(ctx, m) {
   if (m.elapsed != null) return `${m.gh ?? 0}-${m.ga ?? 0} (${m.elapsed}')`;
-  const d = new Date(m.date);
-  if (Number.isNaN(d.getTime())) return "";
-  const pm = d.getHours() >= 12;
-  return `${d.getHours() % 12 || 12}:${two(d.getMinutes())} ${ctx.en ? (pm ? "PM" : "AM") : pm ? "p. m." : "a. m."}`;
+  const [es, en] = clock(m) || ["", ""];
+  return ctx.en ? en : es;
 }
 
-const goMatch = (m) => ({ event: "go", arg: "match:" + matchQuery(m) });
 const logo = (team, x, y, size, p) => (/^https:\/\//.test(team.logo || "") ? [pic(team.logo, "1:1", { fit: "contain", positioned: p(x, y, size, size) })] : []);
 /** Escudo sobre su círculo blanco. */
 const crest = (team, x, p) => {

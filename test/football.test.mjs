@@ -36,10 +36,12 @@ test("most important first: live, then league, then time", async () => {
   assert.deepEqual((await fetchMatches()).map((m) => m.id), ["2", "10", "11", "12", "1", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"]);
 });
 
-test("matchQuery: the league, else the home team", async () => {
-  const { matchQuery } = await fresh("football.js");
-  assert.equal(matchQuery({ league: "Premier", home: { name: "A" } }), "Premier");
-  assert.equal(matchQuery({ league: "", home: { name: "A" } }), "A");
+test("clock: the phone's own time, 12 hours, the same words everywhere", async () => {
+  const { clock } = await fresh("football.js");
+  const at = (h, m) => ({ date: new Date(2026, 11, 31, h, m).toISOString() });
+  assert.deepEqual([at(0, 5), at(9, 30), at(12, 0), at(18, 30)].map(clock),
+    [["12:05 a. m.", "12:05 AM"], ["9:30 a. m.", "9:30 AM"], ["12:00 p. m.", "12:00 PM"], ["6:30 p. m.", "6:30 PM"]]);
+  assert.equal(clock({ date: "" }), null);
 });
 
 test("no response, or no network: empty", async () => {

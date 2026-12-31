@@ -10,10 +10,10 @@ import { indexStep, indexNeeded, idxRefFor, findKey } from "./titleIndex.js";
 import { enrichTmdb, tmdbAvailable } from "./tmdbLazy.js";
 import { LANG_ORDER, isLang } from "./names.js";
 import { fetchHomeFeed, fetchLiveFeed, publishedFeeds, hasHomeFeed } from "./homeFeed.js";
-import { TAB_IDS, POLL_MS, REFRESH_MS, browseView, searchView, liveView, settingsView, verifyingView, firstPickView, caminoWaitView, cardOf, slidesOf } from "./screenView.js";
+import { TAB_IDS, POLL_MS, REFRESH_MS, browseView, searchView, liveView, matchView, settingsView, verifyingView, firstPickView, caminoWaitView, cardOf, slidesOf } from "./screenView.js";
 import { PLUGIN_VERSION } from "./version.js";
 import { cleanRails } from "./channelTitle.js";
-import { fetchMatches, matchQuery } from "./football.js";
+import { fetchMatches } from "./football.js";
 import { refreshTorneo, readTorneo, resetTorneo, loadCaminos, caminoOf, countsOf, allSagas } from "./torneo.js";
 import { markSeen, unmarkFrom, pending, setPending, clearPending } from "./vistas.js";
 import { phoneCaps, menuSheet } from "./phoneView.js";
@@ -102,6 +102,8 @@ let caminosKey = null; // server key whose routes are in memory
 let liveCats = null;
 let found = null;
 let liveFound = null;
+const MATCH_MS = 5 * 60 * 1000;
+const matchHits = new Map(); // "<servidor>|<partido>" -> { at, exact, maybe, partial, sports }: volver al mismo partido no lo busca otra vez
 let pickServers = null; // lista para el selector de servidor (respaldo si el auto-elegido no responde)
 let cacheKey = null;
 let mustRefetch = false; // the view threw: «Reintentar» asks for the file again even with a fresh copy
@@ -151,6 +153,7 @@ function resetCaches() {
   liveCats = null;
   found = null;
   liveFound = null;
+  matchHits.clear();
   onlyCat.clear();
 }
 
@@ -216,8 +219,16 @@ function syncServer() {
 }
 
 const langOf = (ev) => (ev && ev.lang === "en" ? "en" : "es");
-// Lo buscado en la ruta live: lo del estado ("" si la persona lo borró) o, sin tocar nada, lo que trae la ruta (src/homeSection.js).
-const liveQuery = (state, route) => { const q = state.lq ?? (route && route.args && route.args.lq); return typeof q === "string" ? q : ""; };
+/**
+ * El partido con el que se abrió la ruta live, hasta que la persona busca otra cosa o elige una categoría (`lq`, "" incluido). Viene
+ * en `params` desde «Partidos de hoy» y en `args` desde la sección del Inicio de Kino (src/homeSection.js).
+ */
+const matchOf = (state, route) => {
+  const m = typeof state.lq === "string" || !route ? null : (route.params && route.params.match) || (route.args && route.args.match);
+  return m && typeof m.home === "string" && typeof m.away === "string" ? m : null;
+};
+const matchKey = (m) => [cat.serverKey(), m.home, m.away, m.date].join("|");
+const matchHit = (m) => { const h = matchHits.get(matchKey(m)); return h && Date.now() - h.at < MATCH_MS ? h : null; };
 const getStored = (k) => { try { return kino.storage.get(k) || null; } catch (_) { return null; } };
 const setStored = (k, v) => { put(k, v); };
 const storedTab = () => { const t = getStored(TAB_KEY); return TAB_IDS.includes(t) ? t : null; };
@@ -796,8 +807,10 @@ export async function screen(ctx) {
       return searchView({ query, status, items, enriching, partial: !!(found && found.q === query && found.partial), history: query === "" ? readHistory() : [], device: c.device });
     }
     if (name === "live") {
+      const match = matchOf(state, c.route);
+      if (match) return matchView({ match, found: matchHit(match), failed: state.lfail === true, device: c.device });
       const cur = typeof state.lcat === "string" ? state.lcat : liveCats && liveCats[0] ? liveCats[0].id : null;
-      const lq = liveQuery(state, c.route);
+      const lq = typeof state.lq === "string" ? state.lq : "";
       const failed = state.lfail === true;
       if (lq !== "") {
         const done = liveFound && liveFound.q === lq;
@@ -1056,6 +1069,7 @@ const events = {
   },
   async open(ev) {
     const { route, state } = ev;
+    if (matchOf(state, route)) return events.ltick(ev); // desde la sección del Inicio de Kino: a buscar ya, sin esperar al temporizador
     if (route && route.name && route.name !== "main") return null;
     forgetTries();
     const answer = { state: { tab: tabOf(state, route), lang: wantedLang(state), ...bump(state), failed: null } };
@@ -1206,7 +1220,17 @@ const events = {
   // Solo la primera ruta trae `args`: desde ahí no hay a cuál volver y se cierra.
   back({ route }) { return route && route.args ? { close: true } : { route: { pop: true }, state: { sq: null, sstate: null } }; },
   async ltick({ state, route }) {
-    const lq = liveQuery(state, route);
+    const match = matchOf(state, route);
+    if (match) {
+      if (!matchHit(match)) {
+        let out;
+        try { out = await cat.matchChannels(match); } catch (_) { return { state: { lfail: true } }; }
+        syncServer();
+        matchHits.set(matchKey(match), { ...out, at: Date.now(), exact: cardsOf(out.exact.map(channelCard)), maybe: cardsOf(out.maybe.map(channelCard)) });
+      }
+      return { state: bump(state) };
+    }
+    const lq = typeof state.lq === "string" ? state.lq : "";
     if (lq !== "") {
       if (!(liveFound && liveFound.q === lq)) {
         let out;
@@ -1238,11 +1262,11 @@ const events = {
     const q = raw.trim().slice(0, 100);
     return { state: { lq: q } };
   },
-  lcat({ value }) { return typeof value === "string" && value !== "" ? { state: { lcat: value, lfail: null } } : null; },
+  lcat({ value, arg }) { const id = value ?? arg; return typeof id === "string" && id !== "" ? { state: { lcat: id, lq: "", lfail: null } } : null; },
   lretry() { liveFound = null; return { state: { lfail: null } }; },
   go(ev) {
     const { arg } = ev, from = () => cameFrom(ev, "go:" + arg);
-    if (typeof arg === "string" && arg.startsWith("match:")) return { route: { push: "live" }, state: { lcat: null, lq: arg.slice(6), lfail: null, ...from() } };
+    if (typeof arg === "string" && arg.startsWith("match:")) return { route: { push: "live", params: { match: JSON.parse(arg.slice(6)) } }, state: { lcat: null, lq: null, lfail: null, ...from() } };
     if (arg === "live") return { route: { push: "live" }, state: { lcat: null, lq: null, lfail: null, ...from() } };
     if (arg === "settings") return { route: { push: "settings" }, state: { srv: null, busy: false, ...from() } };
     return null;
@@ -1271,7 +1295,7 @@ const events = {
     if (r.ok) { resetCaches(); cacheKey = cat.serverKey(); }
     const toast = { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang, { server: serverName(lang, r.ok ? r.index - 1 : arg) }), role: r.ok ? "success" : "error" };
     // From the servers screen: no sheet, back to the Home with the new server.
-    if (route && route.name === "servers") return r.ok ? { route: { pop: true }, state: { ...TORNEO_STATE(), cat: null, ...bump(state), failed: null }, toast } : { toast };
+    if (route && route.name === "servers") return r.ok ? { route: { pop: true }, state: { ...TORNEO_STATE(), cat: null, lcat: null, lfail: null, ...bump(state), failed: null }, toast } : { toast };
     let servers;
     try { servers = await cat.serverList(); } catch (_) { servers = { current: -1, items: [] }; }
     return { state: { ...(r.ok ? TORNEO_STATE() : {}), ...bump(state), failed: null, servers }, sheet: serverSheet(servers), toast };

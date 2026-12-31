@@ -3,7 +3,7 @@
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { installKino, res, param, fresh } from "./helpers/fake-kino.mjs";
+import { installKino, res, fresh } from "./helpers/fake-kino.mjs";
 import { depthOf } from "../src/ui/scene.js";
 
 process.env.TZ = "America/Bogota";
@@ -89,10 +89,10 @@ test("sirve 15 minutos con uno en vivo o a menos de una hora; si no, 60", async 
   assert.equal(await ttl({ response: [...only("León").response, live] }, at(9)), 15, "uno en vivo, aunque venga sin fecha");
 });
 
-test("tocar un partido abre la ruta live con su búsqueda, sin llamar al plugin", async () => {
+test("tocar un partido abre la ruta live con ese partido, sin llamar al plugin", async () => {
   kinoWith(service(vs("Fulham"), LIVE));
   const { root } = await homeSection();
-  assert.deepEqual(all(root, (x) => x.onTap).map((x) => x.onTap)[0], { go: { screen: { route: "live", args: { lq: "English Premier League" } } } });
+  assert.deepEqual(all(root, (x) => x.onTap).map((x) => x.onTap)[0], { go: { screen: { route: "live", args: { match: { home: "Fulham", away: "Arsenal", league: "English Premier League", date: LIVE.fixture.date } } } } });
   assert.equal(all(root, (x) => x.onTap).length, 10);
   assert.deepEqual(all(root, (x) => x.event || x.onPressed), []);
 });
@@ -105,56 +105,4 @@ test("el manifest la ofrece solo en el bloque 44, y el resto queda como estaba",
     homeSections: [{ id: "partidos", title: "Hoy en vivo", titleEn: "Live today", icon: "sports", tabs: ["foryou"] }],
   });
   assert.match(readFileSync(new URL("../src/plugin.js", import.meta.url), "utf8"), /export const homeSection = once\(/);
-});
-
-// ---- la ruta live abierta desde fuera ----
-
-const ROUTE = { name: "live", params: {}, args: { lq: "Premier" } };
-async function liveRoute(route) {
-  const list = [{ url: "http://a.example", username: "u", password: "p", name: "🇲🇽" }];
-  const w = installKino({
-    storage: { srvs: JSON.stringify({ ts: Date.now(), list, idx: 0, ok: true, okAt: Date.now(), mig: 1, v: 2 }) },
-    routes: [(url) => {
-      const action = param(url, "action");
-      if (action === "get_live_categories") return res(200, [{ category_id: "5", category_name: "Deportes" }]);
-      if (action === "get_live_streams") return res(200, ["Premier 1", "Otro canal"].map((name, i) => ({ stream_id: 50 + i, name, category_id: "5" })));
-      return res(200, { user_info: { auth: 1 } });
-    }],
-  });
-  const S = await fresh("screen.js");
-  let state = {};
-  const view = () => S.screen({ state, route, device: "phone", lang: "es" });
-  const ev = async (name, extra = {}) => {
-    const out = await S.screenEvent({ name, state, route, device: "phone", lang: "es", ...extra });
-    for (const [k, v] of Object.entries((out && out.state) || {})) { if (v === null) delete state[k]; else state[k] = v; } // como Kino
-    return out;
-  };
-  return { ...w, view, ev };
-}
-const box = (tree) => all(tree, (x) => x.type === "TextField")[0].value;
-const channels = (tree) => all(tree, (x) => x.type === "titleGrid").flatMap((x) => x.items.map((i) => i.title));
-
-test("la ruta live abre buscada con lo que traen sus args, desde el primer dibujo", async () => {
-  const p = await liveRoute(ROUTE);
-  const first = await p.view();
-  assert.equal(box(first), "Premier");
-  assert.equal(first.every.event, "ltick");
-  await p.ev("open");
-  await p.ev("ltick");
-  assert.deepEqual(channels(await p.view()), ["Premier 1"]);
-});
-
-test("borrar esa búsqueda no la trae de vuelta: quedan los canales de la categoría", async () => {
-  const p = await liveRoute(ROUTE);
-  await p.ev("ltick");
-  await p.ev("lsearch", { value: "" });
-  for (let i = 0; i < 3 && (await p.view()).every; i++) await p.ev("ltick");
-  const tree = await p.view();
-  assert.equal(box(tree), "");
-  assert.deepEqual(channels(tree), ["Premier 1", "Otro canal"]);
-});
-
-test("Atrás desde esa ruta, que es la primera, cierra la pantalla; desde una apilada vuelve a la anterior", async () => {
-  assert.deepEqual(await (await liveRoute(ROUTE)).ev("back"), { close: true });
-  assert.deepEqual((await (await liveRoute({ name: "live", params: {} })).ev("back")).route, { pop: true });
 });

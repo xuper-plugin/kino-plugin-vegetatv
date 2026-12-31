@@ -1818,6 +1818,12 @@ var TEXTS = Object.freeze({
   liveSearchHint: ["Buscar un canal", "Search a channel"],
   liveCategory: ["Categor\xEDa", "Category"],
   liveEmpty: ["No hay canales para mostrar.", "No channels to show."],
+  matchLooking: ["Buscando este partido\u2026", "Looking for this match\u2026"],
+  matchHere: ["Este partido", "This match"],
+  matchNone: ["No encontr\xE9 este partido en este servidor.", "I could not find this match on this server."],
+  matchMaybe: ["Puede estar en estos canales", "It may be on these channels"],
+  seeSports: ["Ver canales de deportes", "See sports channels"],
+  changeServer: ["Cambiar de servidor", "Change server"],
   liveMore: ["Se muestran los primeros {n}. Usa la b\xFAsqueda para encontrar otros.", "Showing the first {n}. Use search to find others."],
   seeLive: ["Ver todo En vivo", "See all Live"],
   partial: ["Algunas filas no cargaron.", "Some rows did not load."],
@@ -2229,9 +2235,9 @@ function normCategory(raw) {
       cc = CODES[t] || REGIONS[t];
       continue;
     }
-    const two2 = i + 1 < toks.length ? t + " " + toks[i + 1] : "";
-    if (two2 && NAMES[two2]) {
-      if (!cc) cc = NAMES[two2];
+    const two = i + 1 < toks.length ? t + " " + toks[i + 1] : "";
+    if (two && NAMES[two]) {
+      if (!cc) cc = NAMES[two];
       i++;
       continue;
     }
@@ -2283,6 +2289,12 @@ function matchCategory(tok, list5) {
 }
 
 // src/matchNames.js
+var LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", $: "s", "\u20AC": "e", "@": "a" };
+var LETTERS = { \u00E6: "ae", \u00F8: "o", \u00DF: "ss", \u0142: "l", \u0111: "d", \u0131: "i" };
+var plain = (s) => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f'’`´]/g, "").toLowerCase().replace(/[æøßłđı]/g, (c) => LETTERS[c]).replace(/\b([a-z])\.(?=[a-z]\b)/g, "$1");
+var unmask = (s) => /[013457$€@]/.test(s) ? s.replace(/[a-z0-9$€@]*[a-z][a-z0-9$€@]*/g, (w) => w.replace(/[013457$€@]/g, (c) => LEET[c])) : s;
+var words = (s) => s.split(/[^a-z0-9$€@]+/).filter((w) => /[a-z0-9]/.test(w)).map((w) => [w, unmask(w)]);
+var clear = (s) => unmask(plain(s)).replace(/[^a-z0-9]+/g, " ").trim();
 var set = (s) => new Set(s.split(" "));
 var MONTHS = [
   "jan(?:uary)?|ene(?:ro)?",
@@ -2314,8 +2326,77 @@ var NOISE2 = new RegExp("^(?:" + [
   "wom[ae]ns?|fem|femen\\w*|femin\\w*|ladies|frauen|wsl|nwsl|uwcl|youth|juvenil(?:es)?|u\\d\\d|sub\\d*"
   // solo llegan aquí si el partido también lo es (kindOf)
 ].join("|") + ")$");
+var spare = (w) => w.some((f) => NOISE2.test(f) || AFFIX.has(f));
+var SAME = { utd: "united", atco: "atletico", barca: "barcelona", barcellona: "barcelona", nottm: "nottingham", munchen: "munich", lisboa: "lisbon" };
+var ALSO = {
+  "internazionale": ["inter milan"],
+  "athletic club": ["athletic bilbao"],
+  "tottenham hotspur": ["spurs"],
+  "wolverhampton wanderers": ["wolves"],
+  "borussia monchengladbach": ["gladbach"],
+  "fc cologne": ["koln", "colonia"],
+  "guadalajara": ["chivas"],
+  "manchester united": ["man u"],
+  "paris saint germain": ["psg"]
+};
 var SHARED = set("real atletico athletic inter internacional sporting sport united city town county rovers wanderers albion union racing nacional independiente america central universidad universitario estudiantes gimnasia olimpia olympique santa santo san saint st manchester madrid milan sheffield bristol dundee borussia bayer eintracht red bull star new york los angeles dynamo dinamo lokomotiv spartak cska paris rio sao buenos aires ciudad cali cordoba guadalajara mexico argentina brasil brazil chile colombia peru ecuador uruguay paraguay bolivia venezuela panama honduras guatemala salvador espana spain francia france italia italy alemania germany inglaterra england portugal canada australia japon japan marruecos morocco turquia turkey egipto egypt");
 var FILIAL = set("b c ii iii castilla atletic promesas");
+var OF_KIND = /^(?:w|f|wom[ae]ns?|fem|femen\w*|femin\w*|ladies|frauen|youth|juvenil|u\d\d|sub\d*)$/;
+var teamWords = (name2) => {
+  const all = clear(name2).split(" ").filter((w) => !OF_KIND.test(w));
+  const own = all.filter((w) => !AFFIX.has(w) && !/^\d+$/.test(w));
+  return own.length ? own : all;
+};
+var tells = (t, common) => t.length > 2 && !SHARED.has(t) && !common.has(t);
+function typo(a, b) {
+  if (Math.min(a.length, b.length) < 8 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  while (j < a.length - i && j < b.length - i && a.at(-1 - j) === b.at(-1 - j)) j++;
+  return Math.max(a.length, b.length) - i - j <= 1;
+}
+function take(want, ws, common) {
+  const left = [...want];
+  let exact = 0, short2 = Infinity;
+  const pass = (list5, find) => list5.filter((w) => {
+    const hit = find(w);
+    if (hit) left.splice(hit[0], hit[1]);
+    return !hit;
+  });
+  const at3 = (ok) => {
+    const i = left.findIndex(ok);
+    return i < 0 ? null : [i, 1];
+  };
+  let rest = pass(ws, (w) => {
+    const hit = at3((t) => w.some((f) => f === t || SAME[f] === t || typo(f, t)));
+    if (hit) exact++;
+    return hit;
+  });
+  rest = pass(rest, (w) => {
+    if (spare(w)) return null;
+    const f = w[1];
+    let hit = at3((t) => t.startsWith(f));
+    for (let i = 0; !hit && f.length > 1 && i + f.length <= left.length; i++) if (left.slice(i, i + f.length).every((t, k) => t[0] === f[k])) hit = [i, f.length];
+    if (hit) short2 = Math.min(short2, f.length);
+    return hit;
+  });
+  const abbreviated = short2 < Infinity;
+  const whole = !left.length && (!abbreviated || (want.length > 1 ? exact > 0 || short2 > 2 : short2 > 3));
+  const part = left.length > 0 && !abbreviated && !left.some((t) => FILIAL.has(t)) && want.some((t) => !left.includes(t) && tells(t, common));
+  return { score: whole ? 2 : part ? 1 : 0, rest };
+}
+var isTeam = (names, ws, common) => Math.max(...names.map((want) => {
+  const r = take(want, ws, common);
+  return r.rest.every(spare) ? r.score : 0;
+}));
+var akin = (names, ws, common) => names.some((want) => {
+  const { rest } = take(want, ws, common);
+  return ws.some((w) => tells(w[1], common) && !spare(w) && want.includes(w[1])) || rest.length < ws.length && rest.every(spare);
+});
+var together = (a, b, ws, common) => a.some((want) => {
+  const r = take(want, ws, common);
+  return r.score > 0 && r.score + isTeam(b, r.rest, common) > 2;
+});
 var MONTH = "(" + MONTHS.join("|") + ")";
 var monthOf = (s) => MONTHS.findIndex((m) => new RegExp("^(?:" + m + ")$").test(s));
 var DATES = [
@@ -2326,6 +2407,106 @@ var DATES = [
   [/\b(\d{1,2})\/(\d{1,2})\b/, (a, b) => [[a, b - 1], [b, a - 1]]]
 ];
 var NEAR = 42 * 60 * 60 * 1e3;
+function otherDay(s, when3) {
+  if (!(when3 > 0)) return false;
+  for (const [re, read2] of DATES) {
+    const m = re.exec(s);
+    if (!m) continue;
+    const y = new Date(when3).getUTCFullYear();
+    return !read2(m[1], m[2]).some(([d, mo]) => [y - 1, y, y + 1].some((yy) => Math.abs(Date.UTC(yy, mo, d, 12) - when3) < NEAR));
+  }
+  return false;
+}
+var WOMEN = /\b(?:wom[ae]ns?|fem|femen\w*|femin\w*|ladies|frauen|nwsl|wsl|uwcl|liga f)\b|\((?:w|f)\)/;
+var YOUTH = /\b(?:u ?-?(?:1[4-9]|2[0-3])|sub ?-?(?:1[4-9]|2[0-3])|youth|juvenil(?:es)?|reserv\w*|primavera)\b/;
+var kindOf = (s) => (WOMEN.test(s) ? 1 : 0) + (YOUTH.test(s) ? 2 : 0);
+var OTHER_SPORT = /\b(?:ufc|mma|pfl|bkfc|bellator|box(?:ing|eo)?|fights?|walki|combate|wwe|aew|nba|wnba|nbl|acb|endesa|euroleague|ncaa\w*|nfl|cfl|college football|american football|nhl|ahl|ohl|whl|khl|mlb|milb|lmp|basket\w*|baloncesto|pallavolo|pallamano|vol+ey\w*|voleibol|hand ?ball|balonmano|futsal|hockey|beisbol|baseball|tenn?is|padel|golf|f ?1|formula|moto\w*|mxgp|nascar|rugby|cricket|afl|nrl|gaa\w*|darts|pdc|snooker|cycling|ciclismo|horse|clipmyhorse|esports)\b/;
+var OVER = /\b(?:replays?|repeticion|highlights?|resumen)\b|(?:^|[|·])\s*(?:end|ended|finalizado)\s*(?:[|·]|$)/;
+var LEAGUES = [
+  [/^(english )?premier league$/, /\b(premier league|epl|liga inglesa)\b(?! darts)/, /russia|egypt|india|ukrain|kazakh/],
+  [/^uefa champions league$/, /\b(champions( league)?|campeones|ucl)\b/, /\b(afc|caf|concacaf)\b/],
+  [/europa league$/, /\beuropa league\b/],
+  [/conference league$/, /\bconference league\b/],
+  [/libertadores/, /\blibertadores\b/],
+  [/sudamericana/, /\bsudamericana\b/],
+  [/^(spanish )?la ?liga$/, /\b(la ?liga|liga espanola|liga spagnola)\b(?! (mx|pro|argentina|hypermotion|smartbank))/],
+  [/^(italian )?serie a$/, /\b(serie a|liga italiana)\b/, /bras|braz|ecuador/],
+  [/^(german )?bundesliga$/, /\b(bundesliga|liga alemana)\b/],
+  [/^(french )?ligue 1$/, /\bligue ?1\b/],
+  [/liga (bbva )?mx$/, /\bliga (bbva )?(mx|mexico|mexicana)\b/],
+  [/^liga portugal$|primeira liga/, /\b(liga portugal|primeira liga)\b/],
+  [/^saudi pro league$/, /\b(saudi (pro )?league|roshn)\b/],
+  [/^a league( men)?$/, /\ba league\b/],
+  [/^(spfl|scottish) premiership$/, /\b(spfl|scottish)\b/],
+  [/^(mls|major league soccer)$/, /\b(mls|major league soccer)\b/],
+  [/colombian|betplay/, /\b(betplay|liga colombiana|futbol colombiano)\b/],
+  [/liga profesional/, /\b(liga profesional|liga argentina|futbol argentino)\b/],
+  [/^brazilian serie a$|brasileir/, /\bbrasileir\w*\b/]
+];
+var SECOND = /\b(?:premier league|la ?liga|bundesliga|liga portugal|primeira liga) 2\b|\b2 bundesliga\b/g;
+var speaksOf = ([, re, other], s) => re.test(s) && !(other && other.test(s));
+var mixed = (s) => LEAGUES.filter((l) => speaksOf(l, s)).length > 1;
+function leagueTest(league) {
+  const l = clear(league), known = LEAGUES.find(([re]) => re.test(l));
+  if (known) return (s) => speaksOf(known, s);
+  return l.split(" ").length > 1 && !/friendly/.test(l) ? (s) => (" " + s + " ").includes(" " + l + " ") : () => false;
+}
+function readMatch({ home: home3, away, league, date }) {
+  const teams = [home3, away].map((t) => [t, ...ALSO[clear(t)] || []].map(teamWords));
+  const ours = new Set(teams[0].flat());
+  return {
+    teams,
+    common: new Set(teams[1].flat().filter((w) => ours.has(w))),
+    // Casi ningún nombre habla de estos equipos: se descartan por las tres primeras letras antes de leerlos despacio.
+    hint: new RegExp("\\b(?:" + [...new Set(teams.flat(2).map((w) => w.slice(0, 3)))].join("|") + ")"),
+    league: leagueTest(league),
+    kind: kindOf(plain([league, home3, away].join(" | "))),
+    when: Date.parse(date)
+  };
+}
+var EVENTS = /\b(?:eventos?|events?|evenements?|partidos?|match(?:es)?|agenda|futbol|football|soccer|listings?|live only)\b/;
+var PLATFORMS2 = /\b(?:ppv|espn play|dazn|disney|prime video|paramount|peacock|fanatiz|viaplay|stan|optus|shahid)\b|\bespn ?\+/;
+function categoryTier({ title: title2, genre }, who) {
+  const raw = plain(title2), s = clear(title2), kind = kindOf(raw);
+  if (OTHER_SPORT.test(s) || OVER.test(raw) || kind && kind !== who.kind || who.league(s) && !who.league(s.replace(SECOND, " "))) return null;
+  return who.league(s) ? 0 : EVENTS.test(s) || mixed(s) ? 1 : PLATFORMS2.test(raw) ? 2 : genre === "deportes" ? 3 : null;
+}
+var CLOCK = /\b\d{1,2}[:.]\d\d(?::\d\d)?\s*(?:am|pm|hs?)?\b/g;
+var FIELD = /[^a-z0-9\s.&+()$€@#!*_–—-]+/;
+var VERSUS = /\s+(?:vs?\.?|x|contra|@)\s+|\s+[-–—]+\s*|\s*[-–—]+\s+/;
+var CLASH = /\s(?:vs?\.?|x|contra|@)\s/;
+var OTHER_MATCH = -1;
+function rankOf(name2, cat, inLeague, who) {
+  const raw = plain(name2).replace(/\bv\/s\b/g, "vs"), s = unmask(raw);
+  const hinted = who.hint.test(raw) || who.hint.test(s), named = inLeague || who.league(s.replace(/[^a-z0-9]+/g, " "));
+  if (!hinted && !named) return 0;
+  if (OTHER_SPORT.test(s) || OVER.test(raw) || kindOf(raw + " | " + cat) !== who.kind) return 0;
+  if (hinted) {
+    if (otherDay(raw, who.when)) return OTHER_MATCH;
+    const [home3, away] = who.teams, { common } = who;
+    let one = false;
+    for (const field of raw.replace(CLOCK, " ").replace(/\((?:w|f)\)/g, " ").split(FIELD)) {
+      const sides = field.split(VERSUS).map(words).filter((l) => l.length);
+      const h = sides.map((x) => isTeam(home3, x, common)), a = sides.map((x) => isTeam(away, x, common));
+      if (h.some((x, i) => x && a.some((y, j) => y && i !== j))) return 1;
+      if (sides.length === 1 && (together(home3, away, sides[0], common) || together(away, home3, sides[0], common))) return 1;
+      const own = (names, got, other) => got.some((x, i) => {
+        const rival = sides.filter((l, j) => j !== i && !l.every(spare));
+        return rival.length ? x > 0 && rival.some((l) => akin(other, l, common)) : x > (named ? 0 : 1) && names.some((n) => n.length > 1 || !SHARED.has(n[0]));
+      });
+      one = one || own(home3, h, away) || own(away, a, home3);
+    }
+    if (one) return 2;
+  }
+  if (CLASH.test(raw)) return OTHER_MATCH;
+  return /#{3}|☰/.test(name2) ? 0 : inLeague ? 3 : named ? 4 : 0;
+}
+function rankChannels(names, cat, who) {
+  const inLeague = who.league(clear(cat)) && !mixed(clear(cat)), context = plain(cat);
+  const ranks = names.map((n) => rankOf(n, context, inLeague, who));
+  const byMatch = ranks.some((r) => r === 1 || r === 2 || r === OTHER_MATCH) || ranks.includes(4) && names.some((n) => CLASH.test(plain(n)));
+  return ranks.map((r) => r === OTHER_MATCH || byMatch && r > 2 ? 0 : r);
+}
 
 // src/liveFailover.js
 var CHAIN_GAP_MS = 45e3;
@@ -3017,8 +3198,8 @@ for (const [n, k] of [
 var LATIN_TWO = /\p{Script=Latin}{2}/u;
 var countryNamed = (text3) => COUNTRY_NAME.get(fold(text3)) || null;
 var startsWithCountry = (rest) => {
-  const words = fold(rest).split(" ");
-  for (let n = Math.min(3, words.length); n >= 1; n--) if (COUNTRY_NAME.has(words.slice(0, n).join(" "))) return true;
+  const words2 = fold(rest).split(" ");
+  for (let n = Math.min(3, words2.length); n >= 1; n--) if (COUNTRY_NAME.has(words2.slice(0, n).join(" "))) return true;
   return false;
 };
 var ENTITY = /&(amp|quot|apos|lt|gt|nbsp|#\d{1,6}|#x[0-9a-f]{1,5});/gi;
@@ -3068,7 +3249,7 @@ function clean(raw) {
   let s = original;
   const marks = [];
   const quality = [];
-  const take = (codes) => {
+  const take2 = (codes) => {
     marks.push(...codes.marks);
     quality.push(...codes.quality);
   };
@@ -3096,7 +3277,7 @@ function clean(raw) {
       continue;
     }
     if (!codes || !HAS_TEXT.test(rest)) break;
-    take(codes);
+    take2(codes);
     s = rest;
   }
   for (let i = 0; i < 6; i++) {
@@ -3104,13 +3285,13 @@ function clean(raw) {
     const codes = m && codesOf(m[1]);
     const front = m ? s.slice(0, m.index) : "";
     if (!codes || !HAS_TEXT.test(front)) break;
-    take(codes);
+    take2(codes);
     s = front;
   }
   s = s.replace(MID_BRACKET, (all, text3, at3, whole) => {
     const codes = codesOf(text3);
     if (!codes || !HAS_TEXT.test(whole.slice(0, at3)) || !HAS_TEXT.test(whole.slice(at3 + all.length))) return all;
-    take(codes);
+    take2(codes);
     return " ";
   });
   s = trimmed(trimmed(s.replace(BARS_LEFT, " \xB7 "), LEAD_JUNK), TRAIL_JUNK).replace(/\s+/g, " ").trim();
@@ -4303,10 +4484,10 @@ async function loadRailsInfo(kind, maxRails, perRail, opts = {}) {
   const ordered = opts.home ? homeOrder(inLang) : inLang.filter((c) => !c.adult);
   const offset = Math.max(0, opts.offset || 0);
   const only = opts.only ? String(opts.only) : "";
-  const plain = only ? inLang.filter((c) => c.id === only && !c.adult).slice(0, 1) : ordered.slice(offset, offset + maxRails);
+  const plain2 = only ? inLang.filter((c) => c.id === only && !c.adult).slice(0, 1) : ordered.slice(offset, offset + maxRails);
   const hasMore = !only && ordered.length > offset + maxRails;
   const catsList = inLang.filter((c) => !c.adult).map((c) => ({ id: c.id, title: c.title }));
-  const chosen2 = opts.home || offset > 0 ? plain : [...plain, ...inLang.filter((c) => c.adult).slice(0, 1)];
+  const chosen2 = opts.home || offset > 0 ? plain2 : [...plain2, ...inLang.filter((c) => c.adult).slice(0, 1)];
   const fetched = await pool(chosen2, 3, async (cat) => {
     try {
       return { cat, data: await fetchCategory(vod ? "get_vod_streams" : "get_series", cat.id) };
@@ -4671,6 +4852,45 @@ async function liveSearchDetailed({ query }, { budgetMs = 11e3 } = {}) {
 async function liveSearch(args) {
   const { items } = await liveSearchDetailed(args);
   return { items };
+}
+var MATCH_CATS = 36;
+var MATCH_MAX = 30;
+async function matchChannels(match, { budgetMs = 4e3 } = {}) {
+  const until = Date.now() + budgetMs;
+  const cats = visibleLive(await liveCats({ until })).filter((c) => !c.adult);
+  const srv = serverByKey(serverKey());
+  const who = readMatch(match);
+  const plan = cats.map((c) => ({ c, tier: categoryTier(c, who) })).filter((x) => x.tier !== null).sort((a, b) => a.tier - b.tier);
+  let read2 = 0, here = false;
+  const hits = (await pool(plan.slice(0, MATCH_CATS), 3, async ({ c, tier }) => {
+    const left = until - Date.now();
+    if (here && tier > 1 || left < 1e3) return [];
+    let list5;
+    try {
+      list5 = await fetchCategory("get_live_streams", c.id, srv, { timeoutMs: left });
+    } catch (_) {
+      return [];
+    }
+    read2++;
+    const ranks = rankChannels(list5.map((s) => String(s && s.name || "")), c.name, who);
+    if (ranks.includes(1)) here = true;
+    return list5.map((s, i) => ({ rank: ranks[i], it: ranks[i] ? liveItem(s, c.id, false) : null })).filter((h) => h.it);
+  })).flat().sort((a, b) => a.rank - b.rank);
+  if (!read2 && plan.length) throw kino.error("unavailable", "el servidor no respondi\xF3 a tiempo");
+  const seen = /* @__PURE__ */ new Set();
+  const once2 = hits.filter((h) => !seen.has(h.it.id) && seen.add(h.it.id));
+  const shown2 = shownTitles(once2.map((h) => ({ name: h.it.title })), "");
+  once2.forEach((h, i) => {
+    h.it.title = shown2[i];
+  });
+  const of = (ok) => once2.filter((h) => ok(h.rank)).slice(0, MATCH_MAX).map((h) => h.it);
+  const sports = cats.filter((c) => c.genre === "deportes");
+  return {
+    exact: of((r) => r === 1),
+    maybe: of((r) => r > 1),
+    partial: !here && read2 < plan.length,
+    sports: (sports.find((c) => /deport|sport/i.test(c.title)) || sports[0] || { id: "" }).id
+  };
 }
 var isCountryCode = (cc) => COUNTRY_PHRASES.some(([, code]) => code === cc);
 async function countryRow(limit = 20, opts = {}) {
@@ -5831,6 +6051,44 @@ function liveView({ cats, cat, items, query = "", searching = false, partial = f
     ...!failed && (searching || query === "" && (!cats || !items)) ? { every: { ms: 1e3, event: "ltick" } } : {}
   };
 }
+function matchView({ match, found: found2, failed = false, device = "phone" }) {
+  const tv = device === "tv";
+  const form = () => searchForm(tv, "", "liveSearch", "lq", "lsearch", "liveSearchHint", "lsearchGo");
+  const heading2 = (key) => ({ type: "Text", ...twin(key, "text"), style: "h4" });
+  const channels2 = (key, list5) => list5.map((c, n) => ({
+    type: "ListTile",
+    key: `${key}-${n}`,
+    dense: true,
+    title: c.title,
+    titleEn: c.title,
+    leading: { type: "CircleAvatar", ...c.poster ? { image: c.poster } : {}, text: c.title.slice(0, 2).toUpperCase() },
+    onTap: { go: { play: { ref: c.ref, kind: "live", id: c.id, title: c.title } } }
+  }));
+  const otherWays = { type: "Row", key: "matchElse", wrap: true, gap: 8, children: [
+    ...found2 && found2.sports ? [{ type: "ElevatedButton", key: "matchSports", ...twin("seeSports", "labelText"), icon: "sports", onPressed: { event: "lcat", arg: found2.sports } }] : [],
+    { type: "Button", variant: "secondary", key: "matchServer", ...twin("changeServer", "labelText"), icon: "language", onPressed: "tServers" }
+  ] };
+  const body = [
+    ...tv ? [] : [form()],
+    { type: "Column", key: "matchTitle", gap: 4, children: [
+      { type: "Text", text: `${match.home} vs ${match.away}`, textEn: `${match.home} vs ${match.away}`, style: "h3" },
+      ...match.league ? [{ type: "Text", text: match.league, textEn: match.league, style: "caption", color: "muted" }] : []
+    ] }
+  ];
+  if (failed) body.push({ type: "MaterialBanner", key: "matchFailed", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "lretry" } }, otherWays);
+  else if (!found2) body.push({ type: "CircularProgressIndicator", key: "matchSpin", ...twin("matchLooking", "text") });
+  else {
+    if (found2.exact.length) body.push(heading2("matchHere"), ...channels2("match", found2.exact));
+    else body.push(heading2("matchNone"), ...found2.partial ? [{ type: "Text", ...twin("searchPartial", "text"), style: "caption", color: "muted" }] : [], otherWays);
+    if (found2.maybe.length) body.push(heading2("matchMaybe"), ...channels2("maybe", found2.maybe));
+  }
+  return {
+    type: "Scaffold",
+    appBar: backBar(tv, tv ? { title: form() } : twin("live", "title")),
+    body: { type: "SingleChildScrollView", key: "live-match", children: [{ type: "Column", padding: { compact: 12, expanded: 24 }, gap: 16, children: body }] },
+    ...!failed && !found2 ? { every: { ms: 1e3, event: "ltick" } } : {}
+  };
+}
 var text = (key, extra = {}, vars) => ({ type: "Text", ...twin(key, "text", vars), ...extra });
 var caption = (key, extra = {}, vars) => text(key, { style: "caption", color: "muted", ...extra }, vars);
 var section = (key) => text(key, { style: "h4" });
@@ -5957,7 +6215,7 @@ var num2 = (v) => typeof v === "number" ? v : null;
 var str = (v) => typeof v === "string" ? v : "";
 var team = (t) => ({ name: str(t && t.name), logo: str(t && t.logo) || null });
 var isLive = (m) => m.elapsed !== null || LIVE2.has(m.short);
-var LEAGUES = [
+var LEAGUES2 = [
   /champions/,
   /libertadores/,
   /world cup|mundial|eliminator|qualif/,
@@ -5973,8 +6231,8 @@ var LEAGUES = [
   /argentin|liga profesional/
 ];
 var rank = (m) => {
-  const i = LEAGUES.findIndex((re) => re.test(m.league.toLowerCase()));
-  return i < 0 ? LEAGUES.length : i;
+  const i = LEAGUES2.findIndex((re) => re.test(m.league.toLowerCase()));
+  return i < 0 ? LEAGUES2.length : i;
 };
 async function fetchMatches({ maxAge } = {}) {
   let cached = null;
@@ -6017,7 +6275,14 @@ async function fetchMatches({ maxAge } = {}) {
     return old || [];
   }
 }
-var matchQuery = (m) => String(m.league || m.home.name).trim().slice(0, 60).trim();
+var matchRef = (m) => ({ home: m.home.name, away: m.away.name, league: m.league, date: m.date });
+var goMatch = (m) => ({ event: "go", arg: "match:" + JSON.stringify(matchRef(m)) });
+function clock(m) {
+  const d = new Date(m.date);
+  if (Number.isNaN(d.getTime())) return null;
+  const h = d.getHours(), t = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return h < 12 ? [t + " a. m.", t + " AM"] : [t + " p. m.", t + " PM"];
+}
 
 // src/torneo.js
 var RAW = "https://raw.githubusercontent.com/xuper-plugin/kino-plugin-vegetatv/torneo/";
@@ -6907,7 +7172,7 @@ var masPartidos = (matches) => (matches || []).slice(3, 6).map((m) => ({
   titleEn: `${m.home.name} vs ${m.away.name}`,
   subtitle: m.league,
   subtitleEn: m.league,
-  onTap: { event: "go", arg: "match:" + matchQuery(m) }
+  onTap: goMatch(m)
 }));
 var filasTv = (data, per = Infinity) => [...chips(data).map((c) => ({ ...c, padding: { x: 48 } })), ...data.filas.map((f, i) => {
   const key = "tvRail-fila-" + i;
@@ -7534,15 +7799,11 @@ function animeSection(ctx, data, state = {}) {
   const H3 = animeHeight(data, state);
   return [framed(scene("anime", 412, H3, animeParts(ctx, data, state, 0, H3)))];
 }
-var two = (n) => String(n).padStart(2, "0");
 function when(ctx, m) {
   if (m.elapsed != null) return `${m.gh ?? 0}-${m.ga ?? 0} (${m.elapsed}')`;
-  const d = new Date(m.date);
-  if (Number.isNaN(d.getTime())) return "";
-  const pm = d.getHours() >= 12;
-  return `${d.getHours() % 12 || 12}:${two(d.getMinutes())} ${ctx.en ? pm ? "PM" : "AM" : pm ? "p. m." : "a. m."}`;
+  const [es, en] = clock(m) || ["", ""];
+  return ctx.en ? en : es;
 }
-var goMatch = (m) => ({ event: "go", arg: "match:" + matchQuery(m) });
 var logo = (team2, x, y, size, p) => /^https:\/\//.test(team2.logo || "") ? [pic(team2.logo, "1:1", { fit: "contain", positioned: p(x, y, size, size) })] : [];
 var crest = (team2, x, p) => {
   const badge = logo(team2, x + 8, 26, 52, p);
@@ -7990,7 +8251,7 @@ function matchCard(m) {
   const at3 = Date.parse(m.date);
   const live = m.elapsed !== null || m.short !== "NS";
   const over = live || !(at3 > 0) ? txt(`En vivo ${m.gh ?? 0} - ${m.ga ?? 0}`, `Live ${m.gh ?? 0} - ${m.ga ?? 0}`, { key: key + "-w", style: "label", bold: true, color: "primary", maxLines: 1, positioned: { left: 12, top: 12 } }) : { type: "Text", key: key + "-w", style: "label", bold: true, color: "primary", maxLines: 1, time: at3, timeFormat: "clock", positioned: { left: 12, top: 12 } };
-  return wide(key, { event: "go", arg: "match:" + matchQuery(m) }, focusData(name2[0], m.league, m.league), null, [name2, m.league ? [m.league, m.league] : null], [over]);
+  return wide(key, goMatch(m), focusData(name2[0], m.league, m.league), null, [name2, m.league ? [m.league, m.league] : null], [over]);
 }
 function moreChip(ctx, [es, en = es], i) {
   const key = "tv-more-" + i;
@@ -8183,7 +8444,7 @@ function cardOfRow(c, wide2) {
     ...runtimeMinutes > 0 ? { min: runtimeMinutes } : {}
   };
 }
-function mixed(rails) {
+function mixed2(rails) {
   const out = [];
   for (let i = 0; rails.some((r) => r.items[i]); i++) for (const r of rails) if (r.items[i]) out.push(r.items[i]);
   return out;
@@ -8213,7 +8474,7 @@ function filasTorneo({ key, slides = [], rails = [], recent = [], country = [], 
   const byId = new Map(titles.map((c) => [c.id, c]));
   const movies = rows2.filter((r) => r.items[0].kind !== "series");
   const fromSlides = clean2(slides).map(shown).map((s) => cardOfRow({ ...byId.get(s.id) || {}, id: s.id, ref: s.ref, kind: s.kind, title: s.title }, s.image));
-  const estrenos = unique([...fromSlides, ...[...mixed(movies), ...mixed(rows2)].map((c) => cardOfRow(c))].filter((c) => c.poster)).slice(0, ESTRENOS2);
+  const estrenos = unique([...fromSlides, ...[...mixed2(movies), ...mixed2(rows2)].map((c) => cardOfRow(c))].filter((c) => c.poster)).slice(0, ESTRENOS2);
   const rated = titles.filter((c) => c.rating > 0 && c.rating <= 10 && image2(c.poster)).sort((a, b) => b.rating - a.rating || (a.id < b.id ? -1 : 1)).slice(0, 10);
   const cartas = rows2.filter((r) => r.ref).slice(0, CARTAS).map((r) => {
     const img2 = r.items.map((c) => image2(c.backdrop) || image2(c.poster)).find(Boolean);
@@ -8558,6 +8819,8 @@ var caminosKey = null;
 var liveCats2 = null;
 var found = null;
 var liveFound = null;
+var MATCH_MS = 5 * 60 * 1e3;
+var matchHits = /* @__PURE__ */ new Map();
 var pickServers = null;
 var cacheKey = null;
 var mustRefetch = false;
@@ -8609,6 +8872,7 @@ function resetCaches() {
   liveCats2 = null;
   found = null;
   liveFound = null;
+  matchHits.clear();
   onlyCat.clear();
 }
 function forgetTries() {
@@ -8679,9 +8943,14 @@ function syncServer() {
   }
 }
 var langOf = (ev) => ev && ev.lang === "en" ? "en" : "es";
-var liveQuery = (state, route) => {
-  const q = state.lq ?? (route && route.args && route.args.lq);
-  return typeof q === "string" ? q : "";
+var matchOf = (state, route) => {
+  const m = typeof state.lq === "string" || !route ? null : route.params && route.params.match || route.args && route.args.match;
+  return m && typeof m.home === "string" && typeof m.away === "string" ? m : null;
+};
+var matchKey = (m) => [serverKey(), m.home, m.away, m.date].join("|");
+var matchHit = (m) => {
+  const h = matchHits.get(matchKey(m));
+  return h && Date.now() - h.at < MATCH_MS ? h : null;
 };
 var getStored = (k) => {
   try {
@@ -9223,8 +9492,10 @@ async function screen2(ctx) {
       return searchView({ query, status, items, enriching, partial: !!(found && found.q === query && found.partial), history: query === "" ? readHistory() : [], device: c.device });
     }
     if (name2 === "live") {
+      const match = matchOf(state, c.route);
+      if (match) return matchView({ match, found: matchHit(match), failed: state.lfail === true, device: c.device });
       const cur = typeof state.lcat === "string" ? state.lcat : liveCats2 && liveCats2[0] ? liveCats2[0].id : null;
-      const lq = liveQuery(state, c.route);
+      const lq = typeof state.lq === "string" ? state.lq : "";
       const failed = state.lfail === true;
       if (lq !== "") {
         const done = liveFound && liveFound.q === lq;
@@ -9498,14 +9769,15 @@ var events = {
   },
   async open(ev) {
     const { route, state } = ev;
+    if (matchOf(state, route)) return events.ltick(ev);
     if (route && route.name && route.name !== "main") return null;
     forgetTries();
     const answer = { state: { tab: tabOf2(state, route), lang: wantedLang(state), ...bump(state), failed: null } };
-    const plain = serverChosen() && tgPlainHome(ev);
+    const plain2 = serverChosen() && tgPlainHome(ev);
     answer.state.drawn = 1;
     if (drawn) drawn.opened = true;
-    const out = await tgOpen(answer, ev, { id: "vegeta-tv", allowWelcome: plain });
-    const offer = plain && ev.device === "phone" && !(out.state.tg && out.state.tg.welcome) && !getStored(PIN_KEY) && put(PIN_KEY, "1");
+    const out = await tgOpen(answer, ev, { id: "vegeta-tv", allowWelcome: plain2 });
+    const offer = plain2 && ev.device === "phone" && !(out.state.tg && out.state.tg.welcome) && !getStored(PIN_KEY) && put(PIN_KEY, "1");
     return offer ? { ...out, state: { ...out.state, pin: true }, dialog: pinDialog() } : out;
   },
   tgJoin(ev) {
@@ -9664,7 +9936,21 @@ var events = {
     return route && route.args ? { close: true } : { route: { pop: true }, state: { sq: null, sstate: null } };
   },
   async ltick({ state, route }) {
-    const lq = liveQuery(state, route);
+    const match = matchOf(state, route);
+    if (match) {
+      if (!matchHit(match)) {
+        let out;
+        try {
+          out = await matchChannels(match);
+        } catch (_) {
+          return { state: { lfail: true } };
+        }
+        syncServer();
+        matchHits.set(matchKey(match), { ...out, at: Date.now(), exact: cardsOf(out.exact.map(channelCard2)), maybe: cardsOf(out.maybe.map(channelCard2)) });
+      }
+      return { state: bump(state) };
+    }
+    const lq = typeof state.lq === "string" ? state.lq : "";
     if (lq !== "") {
       if (!(liveFound && liveFound.q === lq)) {
         let out;
@@ -9708,8 +9994,9 @@ var events = {
     const q = raw.trim().slice(0, 100);
     return { state: { lq: q } };
   },
-  lcat({ value }) {
-    return typeof value === "string" && value !== "" ? { state: { lcat: value, lfail: null } } : null;
+  lcat({ value, arg }) {
+    const id = value ?? arg;
+    return typeof id === "string" && id !== "" ? { state: { lcat: id, lq: "", lfail: null } } : null;
   },
   lretry() {
     liveFound = null;
@@ -9717,7 +10004,7 @@ var events = {
   },
   go(ev) {
     const { arg } = ev, from = () => cameFrom(ev, "go:" + arg);
-    if (typeof arg === "string" && arg.startsWith("match:")) return { route: { push: "live" }, state: { lcat: null, lq: arg.slice(6), lfail: null, ...from() } };
+    if (typeof arg === "string" && arg.startsWith("match:")) return { route: { push: "live", params: { match: JSON.parse(arg.slice(6)) } }, state: { lcat: null, lq: null, lfail: null, ...from() } };
     if (arg === "live") return { route: { push: "live" }, state: { lcat: null, lq: null, lfail: null, ...from() } };
     if (arg === "settings") return { route: { push: "settings" }, state: { srv: null, busy: false, ...from() } };
     return null;
@@ -9756,7 +10043,7 @@ var events = {
       cacheKey = serverKey();
     }
     const toast = { text: say(r.ok ? "srvSelected" : "srvSelectFail", lang5, { server: serverName(lang5, r.ok ? r.index - 1 : arg) }), role: r.ok ? "success" : "error" };
-    if (route && route.name === "servers") return r.ok ? { route: { pop: true }, state: { ...TORNEO_STATE(), cat: null, ...bump(state), failed: null }, toast } : { toast };
+    if (route && route.name === "servers") return r.ok ? { route: { pop: true }, state: { ...TORNEO_STATE(), cat: null, lcat: null, lfail: null, ...bump(state), failed: null }, toast } : { toast };
     let servers;
     try {
       servers = await serverList();
@@ -9872,8 +10159,8 @@ var card4 = (m) => ({
   padding: { y: 12 },
   gap: 8,
   background: { type: "gradient", colors: [VIOLET, "#1C0050"], angle: 160 },
-  // El servicio no dice qué canal lo pasa: abre En vivo ya buscado (liveQuery, screen.js). Un `go` no despierta al plugin.
-  onTap: { go: { screen: { route: "live", args: { lq: matchQuery(m) } } } },
+  // Abre En vivo buscando el canal de este partido (matchOf, screen.js). Un `go` no despierta al plugin.
+  onTap: { go: { screen: { route: "live", args: { match: matchRef(m) } } } },
   children: [
     txt(m.league || "F\xFAtbol", m.league || "Soccer", { style: "caption", bold: true, color: "#FFC92E", maxLines: 1, padding: { x: 12 } }),
     // Dentro de lo que se desliza de lado Kino no reparte `flex`: la banda va en dp (8 + 64 + 96 + 64 + 8) y los nombres en un GridView.

@@ -1,6 +1,6 @@
 // «Hoy en vivo», la sección que Vegeta TV ofrece para el Inicio del celular (homeSections, apiVersion 44; la agrega la persona).
 // Los colores son propios, no papeles del tema: la tarjeta se lee igual en una página clara y en una oscura.
-import { fetchMatches, isLive, matchQuery } from "./football.js";
+import { fetchMatches, isLive, matchRef } from "./football.js";
 import { same, txt } from "./ui/scene.js";
 
 const MAX = 10;
@@ -26,8 +26,8 @@ const name = (team, textAlign) => same(team.name, { bold: true, maxLines: 2, fil
 const card = (m) => ({
   type: "Column", width: 240, radius: "large", padding: { y: 12 }, gap: 8,
   background: { type: "gradient", colors: [VIOLET, "#1C0050"], angle: 160 },
-  // El servicio no dice qué canal lo pasa: abre En vivo ya buscado (liveQuery, screen.js). Un `go` no despierta al plugin.
-  onTap: { go: { screen: { route: "live", args: { lq: matchQuery(m) } } } },
+  // Abre En vivo buscando el canal de este partido (matchOf, screen.js). Un `go` no despierta al plugin.
+  onTap: { go: { screen: { route: "live", args: { match: matchRef(m) } } } },
   children: [
     txt(m.league || "Fútbol", m.league || "Soccer", { style: "caption", bold: true, color: "#FFC92E", maxLines: 1, padding: { x: 12 } }),
     // Dentro de lo que se desliza de lado Kino no reparte `flex`: la banda va en dp (8 + 64 + 96 + 64 + 8) y los nombres en un GridView.

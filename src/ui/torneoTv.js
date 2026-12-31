@@ -6,7 +6,7 @@ import { ART, art } from "./torneoArt.js";
 import { LOGO_DATA } from "../logo.js";
 import { imgUrl } from "../torneo.js";
 import { progressOf } from "../vistas.js";
-import { matchQuery } from "../football.js";
+import { goMatch } from "../football.js";
 import { SOLID } from "./camino.js";
 import { MORE } from "./torneoMas.js"; // las nueve del celular; `tMore` recibe el nombre en español
 import { filasTv, abre } from "./torneoFilas.js";
@@ -292,7 +292,7 @@ function matchCard(m) {
   const over = live || !(at > 0)
     ? txt(`En vivo ${m.gh ?? 0} - ${m.ga ?? 0}`, `Live ${m.gh ?? 0} - ${m.ga ?? 0}`, { key: key + "-w", style: "label", bold: true, color: "primary", maxLines: 1, positioned: { left: 12, top: 12 } })
     : { type: "Text", key: key + "-w", style: "label", bold: true, color: "primary", maxLines: 1, time: at, timeFormat: "clock", positioned: { left: 12, top: 12 } };
-  return wide(key, { event: "go", arg: "match:" + matchQuery(m) }, focusData(name[0], m.league, m.league), null, [name, m.league ? [m.league, m.league] : null], [over]);
+  return wide(key, goMatch(m), focusData(name[0], m.league, m.league), null, [name, m.league ? [m.league, m.league] : null], [over]);
 }
 
 /** Ficha inclinada de 200 x 52, como las del celular. */

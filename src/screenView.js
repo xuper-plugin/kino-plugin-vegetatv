@@ -292,6 +292,43 @@ export function liveView({ cats, cat, items, query = "", searching = false, part
   };
 }
 
+// La ruta live abierta desde un partido. `found` (matchChannels, src/catalog.js): null mientras busca. Un canal por fila y no en
+// cuadrícula: lo que hay que leer es su nombre entero («14:10 · Premier League · Fulham vs. Arsenal»).
+export function matchView({ match, found, failed = false, device = "phone" }) {
+  const tv = device === "tv";
+  const form = () => searchForm(tv, "", "liveSearch", "lq", "lsearch", "liveSearchHint", "lsearchGo");
+  const heading = (key) => ({ type: "Text", ...twin(key, "text"), style: "h4" });
+  const channels = (key, list) => list.map((c, n) => ({
+    type: "ListTile", key: `${key}-${n}`, dense: true, title: c.title, titleEn: c.title,
+    leading: { type: "CircleAvatar", ...(c.poster ? { image: c.poster } : {}), text: c.title.slice(0, 2).toUpperCase() },
+    onTap: { go: { play: { ref: c.ref, kind: "live", id: c.id, title: c.title } } },
+  }));
+  const otherWays = { type: "Row", key: "matchElse", wrap: true, gap: 8, children: [
+    ...(found && found.sports ? [{ type: "ElevatedButton", key: "matchSports", ...twin("seeSports", "labelText"), icon: "sports", onPressed: { event: "lcat", arg: found.sports } }] : []),
+    { type: "Button", variant: "secondary", key: "matchServer", ...twin("changeServer", "labelText"), icon: "language", onPressed: "tServers" },
+  ] };
+  const body = [
+    ...(tv ? [] : [form()]),
+    { type: "Column", key: "matchTitle", gap: 4, children: [
+      { type: "Text", text: `${match.home} vs ${match.away}`, textEn: `${match.home} vs ${match.away}`, style: "h3" },
+      ...(match.league ? [{ type: "Text", text: match.league, textEn: match.league, style: "caption", color: "muted" }] : []),
+    ] },
+  ];
+  if (failed) body.push({ type: "MaterialBanner", key: "matchFailed", role: "error", ...twin("failed"), action: { ...twin("retry", "label"), onTap: "lretry" } }, otherWays);
+  else if (!found) body.push({ type: "CircularProgressIndicator", key: "matchSpin", ...twin("matchLooking", "text") });
+  else {
+    if (found.exact.length) body.push(heading("matchHere"), ...channels("match", found.exact));
+    else body.push(heading("matchNone"), ...(found.partial ? [{ type: "Text", ...twin("searchPartial", "text"), style: "caption", color: "muted" }] : []), otherWays);
+    if (found.maybe.length) body.push(heading("matchMaybe"), ...channels("maybe", found.maybe));
+  }
+  return {
+    type: "Scaffold",
+    appBar: backBar(tv, tv ? { title: form() } : twin("live", "title")),
+    body: { type: "SingleChildScrollView", key: "live-match", children: [{ type: "Column", padding: { compact: 12, expanded: 24 }, gap: 16, children: body }] },
+    ...(!failed && !found ? { every: { ms: 1_000, event: "ltick" } } : {}),
+  };
+}
+
 const text = (key, extra = {}, vars) => ({ type: "Text", ...twin(key, "text", vars), ...extra });
 const caption = (key, extra = {}, vars) => text(key, { style: "caption", color: "muted", ...extra }, vars);
 const section = (key) => text(key, { style: "h4" });
