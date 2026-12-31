@@ -134,7 +134,23 @@
     "highlight": "#D8A8F0"
   },
   "enhancements": {
-    "36": {}
+    "36": {},
+    "44": {
+      "capabilities": [
+        "homeSections"
+      ],
+      "homeSections": [
+        {
+          "id": "partidos",
+          "title": "Hoy en vivo",
+          "titleEn": "Live today",
+          "icon": "sports",
+          "tabs": [
+            "foryou"
+          ]
+        }
+      ]
+    }
   },
   "section": {
     "labelEn": "Vegeta TV",

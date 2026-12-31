@@ -2,6 +2,7 @@
 // Every export writes the storage index once, after the call (store.flush): a put writes only its own value.
 import * as cat from "./catalog.js";
 import * as scr from "./screen.js";
+import * as sec from "./homeSection.js";
 import { flush } from "./store.js";
 import { catalogDoor } from "./door.js";
 
@@ -21,5 +22,6 @@ export const action = once(cat.action);
 export const screen = once(scr.screen);
 export const screenEvent = once(scr.screenEvent);
 export const section = once(scr.section);
+export const homeSection = once(sec.homeSection);
 // The catalog door (Kino's plugin protocol, manifest "provides" at apiVersion 20+): the title index answers Da-Video's search.
 export const proto_catalog_search = once(catalogDoor(cat.catalogSearch));
