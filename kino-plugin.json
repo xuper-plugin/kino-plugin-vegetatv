@@ -80,19 +80,15 @@
       "insecureHttp": true
     },
     {
-      "host": "magnum-ott.net",
-      "insecureHttp": true
-    },
-    {
-      "host": "bangplays.xyz",
-      "insecureHttp": true
-    },
-    {
       "host": "tv14s.xyz",
       "insecureHttp": true
     },
     {
       "host": "mobileetplus.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "amddiallo19.com",
       "insecureHttp": true
     }
   ],
