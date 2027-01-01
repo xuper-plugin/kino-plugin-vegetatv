@@ -90,6 +90,14 @@
     {
       "host": "amddiallo19.com",
       "insecureHttp": true
+    },
+    {
+      "host": "erjongolden.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "play.pelusa.online",
+      "insecureHttp": true
     }
   ],
   "fetchHosts": "any",
