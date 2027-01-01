@@ -36,10 +36,6 @@
       "insecureHttp": true
     },
     {
-      "host": "ru7cqsdwg.warstarlive.com",
-      "insecureHttp": true
-    },
-    {
       "host": "ott-pro.org",
       "insecureHttp": true
     },
@@ -93,6 +89,10 @@
     },
     {
       "host": "tv14s.xyz",
+      "insecureHttp": true
+    },
+    {
+      "host": "mobileetplus.com",
       "insecureHttp": true
     }
   ],
