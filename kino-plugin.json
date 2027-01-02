@@ -84,10 +84,6 @@
       "insecureHttp": true
     },
     {
-      "host": "mobileetplus.com",
-      "insecureHttp": true
-    },
-    {
       "host": "amddiallo19.com",
       "insecureHttp": true
     },
@@ -97,6 +93,18 @@
     },
     {
       "host": "play.pelusa.online",
+      "insecureHttp": true
+    },
+    {
+      "host": "sbtetrvi.dmz-ip.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "mlamg.com",
+      "insecureHttp": true
+    },
+    {
+      "host": "cord-cutter.net",
       "insecureHttp": true
     }
   ],
